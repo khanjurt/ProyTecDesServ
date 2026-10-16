@@ -1,0 +1,20 @@
+{
+  "name": "proyecto",
+  "version": "1.0.0",
+  "description": "",
+  "homepage": "https://github.com/khanjurt/ProyTecDesServ#readme",
+  "bugs": {
+    "url": "https://github.com/khanjurt/ProyTecDesServ/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/khanjurt/ProyTecDesServ.git"
+  },
+  "license": "ISC",
+  "author": "Germán González Partida",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  }
+}
