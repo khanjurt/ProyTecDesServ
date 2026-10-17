@@ -1,0 +1,85 @@
+import type { Request, Response, NextFunction } from "express";
+
+export const getAllVideos = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    res.status(200).json({
+      message: "Endpoint para obtener todos los videos",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const createVideo = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    res.status(201).json({
+      message: "Endpoint para publicar un video",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getVideoById = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    res.status(200).json({
+      message: `Endpoint para obtener el video con id ${req.params.id}`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateVideo = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    res.status(200).json({
+      message: `Endpoint para actualizar completamente el video con id ${req.params.id}`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const patchVideo = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    res.status(200).json({
+      message: `Endpoint para actualizar parcialmente el video con id ${req.params.id}`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteVideo = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    res.status(200).json({
+      message: `Endpoint para eliminar el video con id ${req.params.id}`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
