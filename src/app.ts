@@ -4,7 +4,7 @@ import cors from "cors";
 import { engine } from "express-handlebars";
 import apiRoutes from './routes/index.js';
 import viewRoutes from './routes/views.routes';
-import { errorHandler } from './middleware/error.middleware.js';
+import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 
 const app = express();
 
@@ -22,6 +22,7 @@ app.use(express.static(path.join(rootDir, "public")));
 app.use("/api", apiRoutes);
 app.use("/", viewRoutes);
 
+app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
