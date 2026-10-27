@@ -8,14 +8,12 @@ const port = process.env.PORT || 3000;
 const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/videohub';
 
 async function start() {
-  // Si no hay conexión a la base de datos se muestra un mensaje claro y se termina el proceso
   try {
     if (!mongoUri) {
       throw new Error("La variable de entorno MONGODB_URI no está definida (copia .env.example a .env)");
     }
     await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
 
-    // Espera a que existan los índices únicos: de ellos depende que los duplicados respondan 409
     await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
     console.log("Conexión a MongoDB establecida");
   } catch (error) {

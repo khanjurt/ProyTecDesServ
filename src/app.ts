@@ -15,6 +15,7 @@ app.set("views", path.join(rootDir, "views"));
 
 app.use(cors());
 app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 app.use(express.static(path.join(rootDir, "public")));
 
 app.use("/api", apiRoutes);
