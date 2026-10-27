@@ -33,6 +33,7 @@ const UserSchema = new Schema<IUser>(
     passwordHash: {
       type: String,
       required: true,
+      select: false,
     },
     description: {
       type: String,
@@ -50,7 +51,8 @@ const UserSchema = new Schema<IUser>(
     },
   },
   {
-    timestamps: true, 
+    timestamps: true,
+     
   }
 );
 
