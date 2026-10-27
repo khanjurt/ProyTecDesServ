@@ -1,6 +1,5 @@
 import { z } from "zod";
-
-import { urlOpcional } from "./common";
+import { alMenosUnCampo, MENSAJE_ALMENOS_UNO, urlOpcional } from "./common";
 
 const campos = {
   username: z
@@ -23,6 +22,23 @@ export const createUserBody = z.object(campos).strict();
 
 // Registro desde las vistas. Datos de rol y perfil se asignan por el servidor.
 export const registerBody = createUserBody.omit({ role: true, description: true, profileImage: true });
+
+// PUT /users/:id  
+export const putUserBody = z
+  .object({ ...campos, password: campos.password.optional() })
+  .strict();
+
+// PATCH /users/:id  cualquier conjunto de campos, pero debe ser minimo uno
+export const patchUserBody = z
+  .object(campos)
+  .partial()
+  .strict()
+  .refine(alMenosUnCampo, MENSAJE_ALMENOS_UNO);
+
+// GET /users?role=
+export const listUsersQuery = z
+  .object({ role: z.enum(["user", "admin"]).optional() })
+  .strict();
 
 // POST /auth/login
 export const loginBody = z

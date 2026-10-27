@@ -24,3 +24,7 @@ export const urlOpcional = z
   .string()
   .trim()
   .refine((v) => v === "" || esUrlHttp(v), MENSAJE_URL);
+
+// Patch
+export const alMenosUnCampo = (obj: object): boolean => Object.keys(obj).length > 0;
+export const MENSAJE_ALMENOS_UNO = "Debe enviar al menos un campo para actualizar";
