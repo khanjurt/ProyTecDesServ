@@ -1,85 +1,102 @@
-import type { Request, Response, NextFunction } from "express";
+import type { Request, Response } from "express";
+import { CommentModel } from "../models/Comment.model";
+import { UserModel } from "../models/User.model";
+import { VideoModel } from "../models/Video.model";
+import { AppError } from "../middleware/error.middleware";
 
-export const getAllComments = async (
-  _req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    res.status(200).json({
-      message: "Endpoint para obtener todos los comentarios",
-    });
-  } catch (error) {
-    next(error);
+// GET /api/comments?video=&author=
+// Permite listar todos los comentarios o filtrarlos por video o por autor
+export const getAllComments = async (_req: Request, res: Response) => {
+  const query = res.locals.query ?? {};
+  const filter: Record<string, any> = {};
+
+  if (query.video) {
+    filter.video = query.video;
   }
+  if (query.author) {
+    filter["author.userId"] = query.author;
+  }
+
+  const comments = await CommentModel.find(filter).sort({ createdAt: -1 });
+  res.status(200).json(comments);
 };
 
-export const createComment = async (
-  _req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    res.status(201).json({
-      message: "Endpoint para crear un comentario",
-    });
-  } catch (error) {
-    next(error);
+// GET /api/comments/:id
+export const getCommentById = async (req: Request, res: Response) => {
+  const comment = await CommentModel.findById(req.params.id);
+  if (!comment) {
+    throw new AppError(404, "Comentario no encontrado");
   }
+
+  res.status(200).json(comment);
 };
 
-export const getCommentById = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    res.status(200).json({
-      message: `Endpoint para obtener el comentario con id ${req.params.id}`,
-    });
-  } catch (error) {
-    next(error);
+// POST /api/comments
+// Valida la existencia de las entidades foráneas y guarda el snapshot del autor
+export const createComment = async (req: Request, res: Response) => {
+  const { video, authorId, content } = req.body;
+
+  const videoExiste = await VideoModel.exists({ _id: video });
+  if (!videoExiste) {
+    throw AppError.invalidReference("video", "El video especificado no existe");
   }
+
+  const author = await UserModel.findById(authorId);
+  if (!author) {
+    throw AppError.invalidReference("authorId", "El usuario autor no existe");
+  }
+
+  const comment = await CommentModel.create({
+    video,
+    content,
+    author: {
+      userId: author._id,
+      username: author.username,
+    },
+  });
+
+  res.status(201).json(comment);
 };
 
-export const updateComment = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    res.status(200).json({
-      message: `Endpoint para actualizar completamente el comentario con id ${req.params.id}`,
-    });
-  } catch (error) {
-    next(error);
+// PUT /api/comments/:id
+// Reemplazo completo de los campos editables del comentario (solo contenido)
+export const updateComment = async (req: Request, res: Response) => {
+  const comment = await CommentModel.findByIdAndUpdate(
+    req.params.id,
+    { content: req.body.content },
+    { returnDocument: "after", runValidators: true }
+  );
+
+  if (!comment) {
+    throw new AppError(404, "Comentario no encontrado");
   }
+
+  res.status(200).json(comment);
 };
 
-export const patchComment = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    res.status(200).json({
-      message: `Endpoint para actualizar parcialmente el comentario con id ${req.params.id}`,
-    });
-  } catch (error) {
-    next(error);
+// PATCH /api/comments/:id
+// Actualización parcial del comentario
+export const patchComment = async (req: Request, res: Response) => {
+  const comment = await CommentModel.findByIdAndUpdate(
+    req.params.id,
+    { content: req.body.content },
+    { returnDocument: "after", runValidators: true }
+  );
+
+  if (!comment) {
+    throw new AppError(404, "Comentario no encontrado");
   }
+
+  res.status(200).json(comment);
 };
 
-export const deleteComment = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    res.status(200).json({
-      message: `Endpoint para eliminar el comentario con id ${req.params.id}`,
-    });
-  } catch (error) {
-    next(error);
+// DELETE /api/comments/:id
+// Borrado físico directo del comentario
+export const deleteComment = async (req: Request, res: Response) => {
+  const comment = await CommentModel.findByIdAndDelete(req.params.id);
+  if (!comment) {
+    throw new AppError(404, "Comentario no encontrado");
   }
+
+  res.status(200).json({ message: "Comentario eliminado correctamente" });
 };
