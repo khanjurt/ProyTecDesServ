@@ -1,0 +1,17 @@
+<section class="formulario-cuenta">
+  <h1>Crear cuenta</h1>
+  <p>Regístrate para tener tu perfil en VideoHub.</p>
+  <form action="/register" method="post">
+    <label for="username">Nombre de usuario</label>
+    <input id="username" type="text" name="username" required minlength="3" maxlength="30" autocomplete="username">
+
+    <label for="email">Correo electrónico</label>
+    <input id="email" type="email" name="email" required autocomplete="email">
+
+    <label for="password">Contraseña</label>
+    <input id="password" type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password">
+
+    <button type="submit">Crear cuenta</button>
+  </form>
+  <p>¿Ya tienes cuenta? <a href="/login">Inicia sesión</a>.</p>
+</section>

@@ -1,0 +1,23 @@
+<header class="barra">
+  <div class="contenedor barra-contenido">
+    <a class="logo" href="/">▶ VideoHub</a>
+    <nav>
+      <a href="/videos">Videos</a>
+    </nav>
+    <form class="buscador" action="/videos" method="get">
+      <input type="search" name="search" placeholder="Buscar videos por título" maxlength="100">
+      <button type="submit">Buscar</button>
+    </form>
+    <div class="cuenta">
+      {{#if user}}
+        <span>{{user.username}}</span>
+        <form action="/logout" method="post">
+          <button class="boton-secundario" type="submit">Salir</button>
+        </form>
+      {{else}}
+        <a href="/login">Iniciar sesión</a>
+        <a href="/register">Registrarse</a>
+      {{/if}}
+    </div>
+  </div>
+</header>
