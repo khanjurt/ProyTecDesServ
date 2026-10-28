@@ -1,29 +1,24 @@
-import type { Request, Response, NextFunction } from "express";
+import type { Request, Response } from "express";
+import bcrypt from "bcrypt";
+import { UserModel } from "../models/User.model";
+import { AppError } from "../middleware/error.middleware";
 
-export const register = async (
-  _req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    res.status(201).json({
-      message: "Endpoint para registrar un nuevo usuario",
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+// POST /api/auth/login
+// Valida credenciales contra la base de datos comparando el hash de la contraseña con bcrypt.
+export const login = async (req: Request, res: Response) => {
+  const { email, password } = req.body;
 
-export const login = async (
-  _req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    res.status(200).json({
-      message: "Endpoint para iniciar sesion",
-    });
-  } catch (error) {
-    next(error);
+  // En el esquema User, passwordHash tiene select: false, por lo que se pide explícitamente
+  const user = await UserModel.findOne({ email }).select("+passwordHash");
+  const esValida = user ? await bcrypt.compare(password, user.passwordHash) : false;
+
+  if (!user || !esValida) {
+    throw new AppError(401, "Correo o contraseña incorrectos");
   }
+
+  // toJSON en el modelo elimina automáticamente passwordHash y __v
+  res.status(200).json({
+    message: "Credenciales válidas (el token de sesión se implementa en la siguiente entrega)",
+    user,
+  });
 };
