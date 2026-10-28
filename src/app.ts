@@ -25,6 +25,7 @@ app.engine(
           dateStyle: "medium",
         }).format(date);
       },
+      igual: (a: unknown, b: unknown) => String(a) === String(b),
     },
   }),
 );

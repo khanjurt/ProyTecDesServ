@@ -5,6 +5,13 @@ import { UserModel } from "../models/User.model";
 import { AppError } from "../middleware/error.middleware";
 
 
+export const register = async (req: Request, res: Response) => {
+  const { password, ...data } = req.body;
+  const passwordHash = await bcrypt.hash(password, 10);
+  const user = await UserModel.create({ ...data, passwordHash });
+  res.status(201).json(user);
+};
+
 export const login = async (req: Request, res: Response) => {
   const { email, password } = req.body;
 
