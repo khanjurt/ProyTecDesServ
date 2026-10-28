@@ -5,7 +5,6 @@ import { AppError } from "../middleware/error.middleware";
 
 // POST /api/auth/login
 // Valida credenciales contra la base de datos comparando el hash de la contraseña con bcrypt.
-// Nota: La emisión de tokens JWT y manejo de sesiones corresponde a la siguiente entrega.
 export const login = async (req: Request, res: Response) => {
   const { email, password } = req.body;
 
