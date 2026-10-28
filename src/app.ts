@@ -10,7 +10,24 @@ const app = express();
 
 const rootDir = path.resolve(__dirname, "..");
 
-app.engine("handlebars", engine())
+app.engine(
+  "handlebars",
+  engine({
+    helpers: {
+      fecha: (value: unknown) => {
+        const date = value instanceof Date ? value : new Date(String(value));
+
+        if (Number.isNaN(date.getTime())) {
+          return "Fecha no disponible";
+        }
+
+        return new Intl.DateTimeFormat("es-MX", {
+          dateStyle: "medium",
+        }).format(date);
+      },
+    },
+  }),
+);
 app.set("view engine", "handlebars");
 app.set("views", path.join(rootDir, "views"));
 
