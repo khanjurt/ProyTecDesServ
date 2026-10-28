@@ -52,7 +52,14 @@ const UserSchema = new Schema<IUser>(
   },
   {
     timestamps: true,
-     
+    toJSON: {
+      // Esto garantiza que el hash de la contraseña y la versión interna nunca salgan en las respuestas
+      transform: (_doc: unknown, ret: Record<string, any>) => {
+        delete ret.passwordHash;
+        delete ret.__v;
+        return ret;
+      },
+    },
   }
 );
 
