@@ -1,0 +1,50 @@
+<article class="detalle">
+  <video id="reproductor" controls preload="metadata" {{#if video.thumbnailUrl}}poster="{{video.thumbnailUrl}}"{{/if}} src="{{video.videoUrl}}">
+    Tu navegador no puede reproducir este video.
+  </video>
+
+  <h1>{{video.title}}</h1>
+  <p class="meta">
+    Publicado por <strong>{{video.author.username}}</strong> el {{fecha video.publishedAt}} ·
+    <a class="etiqueta" href="/videos?category={{video.category.categoryId}}">{{video.category.name}}</a>
+  </p>
+  <p class="meta"><span id="vistas">{{video.views}}</span> vistas · {{video.likesCount}} me gusta</p>
+
+  {{#if video.description}}
+    <p>{{video.description}}</p>
+  {{/if}}
+</article>
+
+<section>
+  <h2>Comentarios ({{comentarios.length}})</h2>
+  {{#if comentarios.length}}
+    <ul class="comentarios">
+      {{#each comentarios}}
+        <li>
+          <p class="meta"><strong>{{author.username}}</strong> · {{fecha createdAt}}</p>
+          <p>{{content}}</p>
+        </li>
+      {{/each}}
+    </ul>
+  {{else}}
+    <p class="vacio">Este video aún no tiene comentarios.</p>
+  {{/if}}
+</section>
+
+<p><a href="/videos">← Volver al listado</a></p>
+
+<script>
+  // Registra una reproducción en la API la primera vez que se da play
+  (function () {
+    var reproductor = document.getElementById("reproductor");
+    var contado = false;
+    reproductor.addEventListener("play", function () {
+      if (contado) return;
+      contado = true;
+      fetch("/api/videos/{{video._id}}/views", { method: "POST" })
+        .then(function (r) { return r.json(); })
+        .then(function (v) { if (v && v.views !== undefined) document.getElementById("vistas").textContent = v.views; })
+        .catch(function () {});
+    });
+  })();
+</script>

@@ -1,0 +1,31 @@
+<section class="perfil">
+  <h1>Perfil de {{user.username}}</h1>
+  {{#if user.profileImage}}
+    <img class="perfil-imagen" src="{{user.profileImage}}" alt="Foto de perfil de {{user.username}}">
+  {{/if}}
+  <dl>
+    <dt>Nombre de usuario</dt>
+    <dd>{{user.username}}</dd>
+    <dt>Correo electrónico</dt>
+    <dd>{{user.email}}</dd>
+    {{#if user.description}}
+      <dt>Acerca de mí</dt>
+      <dd>{{user.description}}</dd>
+    {{/if}}
+    <dt>Miembro desde</dt>
+    <dd>{{fecha user.createdAt}}</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>Mis videos</h2>
+  {{#if videos.length}}
+    <div class="rejilla">
+      {{#each videos}}
+        {{> video-card}}
+      {{/each}}
+    </div>
+  {{else}}
+    <p class="vacio">Todavía no has publicado videos.</p>
+  {{/if}}
+</section>
