@@ -7,16 +7,19 @@ import {
   patchReaction,
   deleteReaction,
 } from "../controllers/reaction.controller";
+import { validate } from "../middleware/validate.middleware";
+import { idParams } from "../validators/common";
+import { createReactionBody, listReactionsQuery } from "../validators/reaction.validator";
 
 const router = Router();
 
-router.route("/").get(getAllReactions).post(createReaction);
+router.route("/").get(validate({ query: listReactionsQuery }), getAllReactions).post(validate({ body: createReactionBody }), createReaction);
 
 router
   .route("/:id")
-  .get(getReactionById)
-  .put(updateReaction)
-  .patch(patchReaction)
-  .delete(deleteReaction);
+  .get(validate({ params: idParams }), getReactionById)
+  .put(validate({ params: idParams }), updateReaction)
+  .patch(validate({ params: idParams }), patchReaction)
+  .delete(validate({ params: idParams }), deleteReaction);
 
 export default router;
