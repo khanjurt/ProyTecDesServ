@@ -38,6 +38,7 @@ export const getUserVideos = async (req: Request, res: Response) => {
   res.json(videos);
 };
 
+// PUT y PATCH. PUT exige username y email, PATCH solo los campos enviados
 export const updateUser = async (req: Request, res: Response) => {
   const { password, ...changes } = req.body;
   if (password) changes.passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
