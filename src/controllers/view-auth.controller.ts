@@ -18,7 +18,7 @@ export function registerPage(_req: Request, res: Response) {
 export async function loginView(req: Request, res: Response) {
   const { email, password } = req.body;
   const user = await UserModel.findOne({ email }).select("+passwordHash");
-  const validPassword = user ? await bcrypt.compare(password, user.passwordHash) : false;
+  const validPassword = user && user.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
   if (!user || !validPassword) {
     res.status(401).render("auth/login", {
       title: "Iniciar sesión",

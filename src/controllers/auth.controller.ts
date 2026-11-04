@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { UserModel } from "../models/User.model.js";
+import { UserModel, IUser } from "../models/User.model.js";
 import { AppError } from "../middleware/error.middleware.js";
 
 const SALT_ROUNDS = 10;
@@ -87,4 +87,40 @@ export const me = async (req: Request, res: Response): Promise<void> => {
 export const logout = async (_req: Request, res: Response): Promise<void> => {
   res.clearCookie("token");
   res.status(200).json({ message: "Sesión cerrada correctamente" });
+};
+
+/**
+ * Callback de Google OAuth 2.0
+ * Genera el JWT del usuario autenticado y lo redirige a /profile
+ */
+export const googleCallback = async (req: Request, res: Response): Promise<void> => {
+  const user = req.user as IUser;
+  if (!user) {
+    res.redirect("/login?error=oauth");
+    return;
+  }
+
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new AppError(500, "JWT_SECRET no configurado");
+  }
+
+  const expiresIn = (process.env.JWT_EXPIRES_IN || "2h") as jwt.SignOptions["expiresIn"];
+  const token = jwt.sign(
+    {
+      sub: user._id.toString(),
+      role: user.role,
+    },
+    secret,
+    { expiresIn }
+  );
+
+  res.cookie("token", token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 2 * 60 * 60 * 1000,
+  });
+
+  res.redirect("/profile");
 };
