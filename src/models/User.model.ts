@@ -5,7 +5,8 @@ export type UserRole = "user" | "admin";
 export interface IUser extends Document {
   username: string;
   email: string;
-  passwordHash: string;
+  passwordHash?: string;
+  googleId?: string;
   description?: string;
   profileImage?: string;
   role: UserRole;
@@ -32,8 +33,13 @@ const UserSchema = new Schema<IUser>(
     },
     passwordHash: {
       type: String,
-      required: true,
+      required: false,
       select: false,
+    },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
     },
     description: {
       type: String,
