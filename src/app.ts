@@ -1,10 +1,13 @@
+import "dotenv/config";
 import path from "path";
-import express from 'express';
+import express from "express";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import { engine } from "express-handlebars";
-import apiRoutes from './routes/index.js';
-import viewRoutes from './routes/views.routes';
-import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
+import apiRoutes from "./routes/index.js";
+import viewRoutes from "./routes/views.routes.js";
+import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
+import { optionalAuth } from "./middleware/auth.middleware.js";
 
 const app = express();
 
@@ -33,9 +36,13 @@ app.set("view engine", "handlebars");
 app.set("views", path.join(rootDir, "views"));
 
 app.use(cors());
+app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(express.static(path.join(rootDir, "public")));
+
+// optionalAuth permite que las vistas y layout reconozcan si el usuario tiene sesión activa
+app.use(optionalAuth);
 
 app.use("/api", apiRoutes);
 app.use("/", viewRoutes);

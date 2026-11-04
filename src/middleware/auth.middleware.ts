@@ -12,8 +12,10 @@ export interface JwtPayload {
 
 declare global {
   namespace Express {
-    // Extiende la interfaz User de Passport para que req.user tenga el tipado de IUser
     interface User extends IUser {}
+    interface Request {
+      user?: IUser;
+    }
   }
 }
 
