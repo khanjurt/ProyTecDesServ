@@ -6,6 +6,7 @@ import { VideoModel } from "../models/Video.model";
 import { CommentModel } from "../models/Comment.model";
 import { ReactionModel } from "../models/Reaction.model";
 import { AppError } from "../middleware/error.middleware";
+import { canManageResource } from "../middleware/auth.middleware";
 
 const SALT_ROUNDS = 10;
 
@@ -41,6 +42,12 @@ export const getUserVideos = async (req: Request, res: Response) => {
 // PUT y PATCH. PUT exige username y email, PATCH solo los campos enviados
 export const updateUser = async (req: Request, res: Response) => {
   const { password, ...changes } = req.body;
+  const existing = await UserModel.findById(req.params.id).select("+passwordHash");
+  if (!existing) throw new AppError(404, "Usuario no encontrado");
+  if (!canManageResource(existing._id, req.user)) throw new AppError(404, "Usuario no encontrado");
+  if (changes.role && req.user?.role !== "admin") {
+    throw new AppError(403, "Solo un administrador puede cambiar roles");
+  }
   if (password) changes.passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
   const user = await UserModel.findByIdAndUpdate(req.params.id, changes, { returnDocument: "after", runValidators: true });
@@ -57,6 +64,7 @@ export const updateUser = async (req: Request, res: Response) => {
 export const deleteUser = async (req: Request, res: Response) => {
   const user = await UserModel.findById(req.params.id);
   if (!user) throw new AppError(404, "Usuario no encontrado");
+  if (!canManageResource(user._id, req.user)) throw new AppError(404, "Usuario no encontrado");
 
   const categories = await CategoryModel.countDocuments({ createdBy: user._id });
   if (categories > 0) {

@@ -3,6 +3,7 @@ import { CommentModel } from "../models/Comment.model";
 import { UserModel } from "../models/User.model";
 import { VideoModel } from "../models/Video.model";
 import { AppError } from "../middleware/error.middleware";
+import { canManageResource } from "../middleware/auth.middleware";
 
 // GET /api/comments?video=&author=
 // Permite listar todos los comentarios o filtrarlos por video o por autor
@@ -34,16 +35,17 @@ export const getCommentById = async (req: Request, res: Response) => {
 // POST /api/comments
 // Valida la existencia de las entidades foráneas y guarda el snapshot del autor
 export const createComment = async (req: Request, res: Response) => {
-  const { video, authorId, content } = req.body;
+  const { video, content } = req.body;
+  if (!req.user) throw new AppError(401, "No autenticado");
 
   const videoExiste = await VideoModel.exists({ _id: video });
   if (!videoExiste) {
     throw AppError.invalidReference("video", "El video especificado no existe");
   }
 
-  const author = await UserModel.findById(authorId);
+  const author = await UserModel.findById(req.user._id);
   if (!author) {
-    throw AppError.invalidReference("authorId", "El usuario autor no existe");
+    throw new AppError(401, "El usuario asociado a la sesión ya no existe");
   }
 
   const comment = await CommentModel.create({
@@ -61,6 +63,10 @@ export const createComment = async (req: Request, res: Response) => {
 // PUT /api/comments/:id
 // Reemplazo completo de los campos editables del comentario (solo contenido)
 export const updateComment = async (req: Request, res: Response) => {
+  const existing = await CommentModel.findById(req.params.id);
+  if (!existing || !canManageResource(existing.author.userId, req.user)) {
+    throw new AppError(404, "Comentario no encontrado");
+  }
   const comment = await CommentModel.findByIdAndUpdate(
     req.params.id,
     { content: req.body.content },
@@ -77,6 +83,10 @@ export const updateComment = async (req: Request, res: Response) => {
 // PATCH /api/comments/:id
 // Actualización parcial del comentario
 export const patchComment = async (req: Request, res: Response) => {
+  const existing = await CommentModel.findById(req.params.id);
+  if (!existing || !canManageResource(existing.author.userId, req.user)) {
+    throw new AppError(404, "Comentario no encontrado");
+  }
   const comment = await CommentModel.findByIdAndUpdate(
     req.params.id,
     { content: req.body.content },
@@ -93,10 +103,12 @@ export const patchComment = async (req: Request, res: Response) => {
 // DELETE /api/comments/:id
 // Borrado físico directo del comentario
 export const deleteComment = async (req: Request, res: Response) => {
-  const comment = await CommentModel.findByIdAndDelete(req.params.id);
+  const comment = await CommentModel.findById(req.params.id);
   if (!comment) {
     throw new AppError(404, "Comentario no encontrado");
   }
+  if (!canManageResource(comment.author.userId, req.user)) throw new AppError(404, "Comentario no encontrado");
+  await comment.deleteOne();
 
   res.status(200).json({ message: "Comentario eliminado correctamente" });
 };

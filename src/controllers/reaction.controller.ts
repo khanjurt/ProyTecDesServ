@@ -3,6 +3,7 @@ import { ReactionModel } from "../models/Reaction.model";
 import { UserModel } from "../models/User.model";
 import { VideoModel } from "../models/Video.model";
 import { AppError } from "../middleware/error.middleware";
+import { canManageResource } from "../middleware/auth.middleware";
 
 export const getAllReactions = async (_req: Request, res: Response) => {
   const query = res.locals.query ?? {};
@@ -13,11 +14,12 @@ export const getAllReactions = async (_req: Request, res: Response) => {
 };
 
 export const createReaction = async (req: Request, res: Response) => {
-  const { video, user, type } = req.body;
-  const [videoExists, userExists] = await Promise.all([VideoModel.exists({ _id: video }), UserModel.exists({ _id: user })]);
+  const { video, type } = req.body;
+  if (!req.user) throw new AppError(401, "No autenticado");
+  const [videoExists, userExists] = await Promise.all([VideoModel.exists({ _id: video }), UserModel.exists({ _id: req.user._id })]);
   if (!videoExists) throw AppError.invalidReference("video", "El video especificado no existe");
-  if (!userExists) throw AppError.invalidReference("user", "El usuario especificado no existe");
-  const reaction = await ReactionModel.create({ video, user, type });
+  if (!userExists) throw new AppError(401, "El usuario asociado a la sesión ya no existe");
+  const reaction = await ReactionModel.create({ video, user: req.user._id, type });
   await VideoModel.updateOne({ _id: video }, { $inc: { likesCount: 1 } }, { timestamps: false });
   res.status(201).json(reaction);
 };
@@ -37,8 +39,10 @@ export const patchReaction = async (_req: Request, _res: Response) => {
 };
 
 export const deleteReaction = async (req: Request, res: Response) => {
-  const reaction = await ReactionModel.findByIdAndDelete(req.params.id);
+  const reaction = await ReactionModel.findById(req.params.id);
   if (!reaction) throw new AppError(404, "Reacción no encontrada");
+  if (!canManageResource(reaction.user, req.user)) throw new AppError(404, "Reacción no encontrada");
+  await reaction.deleteOne();
   await VideoModel.updateOne({ _id: reaction.video, likesCount: { $gt: 0 } }, { $inc: { likesCount: -1 } }, { timestamps: false });
   res.status(200).json({ message: "Reacción eliminada correctamente" });
 };
