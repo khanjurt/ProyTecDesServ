@@ -34,9 +34,9 @@ El proyecto es un **monorepo**: en un mismo repositorio viven la **API REST** (`
 | **Docker / Docker Compose** | Levanta la base de datos MongoDB local. |
 | **tsx** | Ejecución de TypeScript en desarrollo (`npm run dev`) y del seed. |
 | **rimraf** | Limpia la carpeta `dist/` antes de compilar. |
-| **Postman** | Colección de peticiones para probar la API. |
+| **Postman** | Colección de peticiones autenticadas y casos de seguridad. |
 
-Ya instaladas para las siguientes entregas, pero **aún no utilizadas**: `jsonwebtoken` (autenticación con tokens) y `multer` (subida de archivos).
+`jsonwebtoken` se usa para la autenticación de la entrega 2. `multer` queda reservado para la subida de archivos.
 
 ## Requisitos
 
@@ -69,6 +69,11 @@ No hay que modificar nada en el `.env`: ya apunta a la base de datos local del s
 |---|---|---|
 | `PORT` | Puerto del servidor | `3000` |
 | `MONGODB_URI` | Conexión a MongoDB | `mongodb://127.0.0.1:27017/videohub` |
+| `JWT_SECRET` | Secreto para firmar tokens | Define un valor largo y aleatorio |
+| `JWT_EXPIRES_IN` | Vigencia del token | `2h` |
+| `GOOGLE_CLIENT_ID` | Client ID de Google OAuth | Credencial de tu proyecto |
+| `GOOGLE_CLIENT_SECRET` | Client secret de Google OAuth | Credencial de tu proyecto |
+| `GOOGLE_CALLBACK_URL` | Callback registrado en Google | `http://localhost:3000/api/auth/google/callback` |
 
 ### 3. Levantar la base de datos (MongoDB en Docker)
 
@@ -105,6 +110,24 @@ npm run build && npm start
 - API: <http://localhost:3000/api>
 
 Si no puede conectarse a MongoDB, el servidor muestra un mensaje claro y termina el proceso.
+
+## Autenticación y permisos
+
+La API usa JWT. El token se devuelve en `POST /api/auth/login` y también se guarda en una cookie `httpOnly` llamada `token`; las rutas protegidas aceptan además `Authorization: Bearer <token>`. Los tokens contienen únicamente el id y rol del usuario y expiran según `JWT_EXPIRES_IN`.
+
+Google OAuth se inicia en `/api/auth/google`. En Google Cloud Console se debe crear un cliente OAuth 2.0, agregar `GOOGLE_CALLBACK_URL` como URI de redirección autorizada y copiar el client ID y secret al archivo `.env`. El callback vincula cuentas por `googleId` o por correo verificado y usa el mismo JWT que el login con contraseña.
+
+| Recurso/operación | Público | Sesión | Dueño | Admin |
+|---|---:|---:|---:|---:|
+| Consultar videos, categorías, comentarios y perfiles | Sí | Sí | - | Sí |
+| Crear video, comentario o reacción | No | Sí | - | Sí |
+| Editar/eliminar videos y comentarios | No | - | Sí | Sí |
+| Eliminar reacciones | No | - | Sí | Sí |
+| Crear, editar y eliminar categorías | No | - | No | Sí |
+| Administrar usuarios | No | - | Sí, solo su cuenta | Sí |
+| `/api/auth/me` y `/api/auth/logout` | No | Sí | - | Sí |
+
+Los recursos ajenos responden `404` para no revelar su existencia. El propietario siempre se toma del token, nunca del body. El seed crea `admin@videohub.com` / `Admin123!` y cinco usuarios `@videohub.com` / `Usuario123!` para desarrollo.
 
 ## Colección de peticiones
 

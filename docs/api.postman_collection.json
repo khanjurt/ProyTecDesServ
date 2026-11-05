@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "VideoHub API",
-    "description": "Colección de peticiones de la API de VideoHub (Entrega 1).\n\nPasos:\n1. Levantar la base de datos y ejecutar `npm run seed`.\n2. Levantar el servidor (`npm run build && npm start`).\n3. Ejecutar en orden las carpetas (o 'Run collection'). La primera petición de Users y de Categories y Videos guardan los ids que usan las demás.\n\nLa URL base está en la variable de colección `baseUrl` (por defecto http://localhost:3000/api). Las peticiones 'ERROR ·' muestran los casos de error: cuerpo inválido, id inexistente, id mal formado, duplicado y ruta inexistente.",
+    "description": "Colección de peticiones de la API de VideoHub (Entrega 2).\\n\\nEl login guarda automáticamente el JWT en {{token}}. Las rutas protegidas usan ese token. La carpeta Seguridad contiene casos de 401, 403 y ownership.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -16,7 +16,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });"
+                  "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.expect(json.token).to.be.a(\"string\");",
+                  "pm.collectionVariables.set(\"token\", json.token);"
                 ]
               }
             }
@@ -31,13 +34,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
             },
             "body": {
               "mode": "raw",
@@ -74,13 +72,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
             },
             "body": {
               "mode": "raw",
@@ -117,13 +110,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
             },
             "body": {
               "mode": "raw",
@@ -166,12 +154,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
             }
           }
         },
@@ -193,12 +177,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/users?role=admin",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["users"],
               "query": [
                 {
                   "key": "role",
@@ -233,12 +213,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
             },
             "body": {
               "mode": "raw",
@@ -269,13 +245,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/users/{{userId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{userId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{userId}}"]
             }
           }
         },
@@ -297,14 +268,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/users/{{userId}}/videos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{userId}}",
-                "videos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{userId}}", "videos"]
             }
           }
         },
@@ -331,13 +296,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/users/{{newUserId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{newUserId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{newUserId}}"]
             },
             "body": {
               "mode": "raw",
@@ -373,13 +333,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/users/{{newUserId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{newUserId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{newUserId}}"]
             },
             "body": {
               "mode": "raw",
@@ -416,12 +371,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
             },
             "body": {
               "mode": "raw",
@@ -458,12 +409,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
             },
             "body": {
               "mode": "raw",
@@ -500,13 +447,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/users/{{userId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{userId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{userId}}"]
             },
             "body": {
               "mode": "raw",
@@ -538,13 +480,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/users/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{nonexistentId}}"]
             }
           }
         },
@@ -567,13 +504,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/users/{{badId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{badId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{badId}}"]
             }
           }
         },
@@ -601,13 +533,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/users/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{nonexistentId}}"]
             },
             "body": {
               "mode": "raw",
@@ -639,13 +566,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/users/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{nonexistentId}}"]
             }
           }
         },
@@ -668,13 +590,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/users/{{adminId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{adminId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{adminId}}"]
             }
           }
         },
@@ -696,13 +613,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/users/{{newUserId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{newUserId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{newUserId}}"]
             }
           }
         }
@@ -734,12 +646,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories"]
             }
           }
         },
@@ -768,16 +676,12 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Categoría {{$timestamp}}\",\n  \"description\": \"Creada desde Postman\",\n  \"createdBy\": \"{{adminId}}\"\n}",
+              "raw": "{\n  \"name\": \"Categoría {{$timestamp}}\",\n  \"description\": \"Creada desde Postman\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -804,13 +708,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/categories/{{categoryId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                "{{categoryId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories", "{{categoryId}}"]
             }
           }
         },
@@ -832,14 +731,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/categories/{{categoryId}}/videos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                "{{categoryId}}",
-                "videos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories", "{{categoryId}}", "videos"]
             }
           }
         },
@@ -866,13 +759,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/categories/{{newCategoryId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                "{{newCategoryId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories", "{{newCategoryId}}"]
             },
             "body": {
               "mode": "raw",
@@ -908,13 +796,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/categories/{{newCategoryId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                "{{newCategoryId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories", "{{newCategoryId}}"]
             },
             "body": {
               "mode": "raw",
@@ -951,12 +834,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories"]
             },
             "body": {
               "mode": "raw",
@@ -993,12 +872,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories"]
             },
             "body": {
               "mode": "raw",
@@ -1035,12 +910,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories"]
             },
             "body": {
               "mode": "raw",
@@ -1072,13 +943,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/categories/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories", "{{nonexistentId}}"]
             }
           }
         },
@@ -1101,13 +967,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/categories/{{badId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                "{{badId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories", "{{badId}}"]
             }
           }
         },
@@ -1135,13 +996,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/categories/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories", "{{nonexistentId}}"]
             },
             "body": {
               "mode": "raw",
@@ -1173,13 +1029,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/categories/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories", "{{nonexistentId}}"]
             }
           }
         },
@@ -1202,13 +1053,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/categories/{{categoryId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                "{{categoryId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories", "{{categoryId}}"]
             }
           }
         },
@@ -1230,13 +1076,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/categories/{{newCategoryId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                "{{newCategoryId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["categories", "{{newCategoryId}}"]
             }
           }
         }
@@ -1267,12 +1108,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos"]
             }
           }
         },
@@ -1294,12 +1131,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos?search=mongo&sort=views",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["videos"],
               "query": [
                 {
                   "key": "search",
@@ -1331,12 +1164,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos?category={{categoryId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["videos"],
               "query": [
                 {
                   "key": "category",
@@ -1371,16 +1200,12 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/videos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Video de prueba {{$timestamp}}\",\n  \"description\": \"Publicado desde Postman\",\n  \"authorId\": \"{{userId}}\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"videoUrl\": \"https://www.w3schools.com/html/mov_bbb.mp4\",\n  \"thumbnailUrl\": \"https://picsum.photos/seed/postman/640/360\"\n}",
+              "raw": "{\n  \"title\": \"Video de prueba {{$timestamp}}\",\n  \"description\": \"Publicado desde Postman\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"videoUrl\": \"https://www.w3schools.com/html/mov_bbb.mp4\",\n  \"thumbnailUrl\": \"https://picsum.photos/seed/postman/640/360\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1407,13 +1232,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos/{{videoId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{videoId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{videoId}}"]
             }
           }
         },
@@ -1435,14 +1255,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos/{{videoId}}/comments",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{videoId}}",
-                "comments"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{videoId}}", "comments"]
             }
           }
         },
@@ -1464,14 +1278,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos/{{videoId}}/reactions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{videoId}}",
-                "reactions"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{videoId}}", "reactions"]
             }
           }
         },
@@ -1493,14 +1301,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos/{{newVideoId}}/views",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{newVideoId}}",
-                "views"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{newVideoId}}", "views"]
             }
           }
         },
@@ -1527,13 +1329,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/videos/{{newVideoId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{newVideoId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{newVideoId}}"]
             },
             "body": {
               "mode": "raw",
@@ -1569,13 +1366,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/videos/{{newVideoId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{newVideoId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{newVideoId}}"]
             },
             "body": {
               "mode": "raw",
@@ -1612,12 +1404,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/videos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos"]
             },
             "body": {
               "mode": "raw",
@@ -1654,12 +1442,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/videos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos"]
             },
             "body": {
               "mode": "raw",
@@ -1691,12 +1475,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos?sort=aleatorio",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["videos"],
               "query": [
                 {
                   "key": "sort",
@@ -1725,13 +1505,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{nonexistentId}}"]
             }
           }
         },
@@ -1754,13 +1529,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos/{{badId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{badId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{badId}}"]
             }
           }
         },
@@ -1788,13 +1558,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/videos/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{nonexistentId}}"]
             },
             "body": {
               "mode": "raw",
@@ -1826,13 +1591,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{nonexistentId}}"]
             }
           }
         },
@@ -1854,13 +1614,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/videos/{{newVideoId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{newVideoId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{newVideoId}}"]
             }
           }
         }
@@ -1887,12 +1642,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/comments?video={{videoId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["comments"],
               "query": [
                 {
                   "key": "video",
@@ -1927,16 +1678,12 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/comments",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["comments"]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"video\": \"{{videoId}}\",\n  \"authorId\": \"{{userId}}\",\n  \"content\": \"Comentario creado desde Postman\"\n}",
+              "raw": "{\n  \"video\": \"{{videoId}}\",\n  \"content\": \"Comentario creado desde Postman\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1963,13 +1710,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/comments/{{newCommentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments",
-                "{{newCommentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["comments", "{{newCommentId}}"]
             }
           }
         },
@@ -1996,13 +1738,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/comments/{{newCommentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments",
-                "{{newCommentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["comments", "{{newCommentId}}"]
             },
             "body": {
               "mode": "raw",
@@ -2038,13 +1775,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/comments/{{newCommentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments",
-                "{{newCommentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["comments", "{{newCommentId}}"]
             },
             "body": {
               "mode": "raw",
@@ -2081,12 +1813,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/comments",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["comments"]
             },
             "body": {
               "mode": "raw",
@@ -2123,12 +1851,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/comments",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["comments"]
             },
             "body": {
               "mode": "raw",
@@ -2160,13 +1884,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/comments/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["comments", "{{nonexistentId}}"]
             }
           }
         },
@@ -2189,13 +1908,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/comments/{{badId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments",
-                "{{badId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["comments", "{{badId}}"]
             }
           }
         },
@@ -2223,13 +1937,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/comments/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["comments", "{{nonexistentId}}"]
             },
             "body": {
               "mode": "raw",
@@ -2261,13 +1970,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/comments/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["comments", "{{nonexistentId}}"]
             }
           }
         },
@@ -2289,13 +1993,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/comments/{{newCommentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments",
-                "{{newCommentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["comments", "{{newCommentId}}"]
             }
           }
         }
@@ -2322,12 +2021,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/reactions?video={{videoId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions"],
               "query": [
                 {
                   "key": "video",
@@ -2362,12 +2057,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/reactions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions"]
             },
             "body": {
               "mode": "raw",
@@ -2398,13 +2089,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/reactions/{{newReactionId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions",
-                "{{newReactionId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions", "{{newReactionId}}"]
             }
           }
         },
@@ -2432,12 +2118,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/reactions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions"]
             },
             "body": {
               "mode": "raw",
@@ -2474,12 +2156,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/reactions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions"]
             },
             "body": {
               "mode": "raw",
@@ -2516,12 +2194,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/reactions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions"]
             },
             "body": {
               "mode": "raw",
@@ -2558,13 +2232,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/reactions/{{newReactionId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions",
-                "{{newReactionId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions", "{{newReactionId}}"]
             },
             "description": "Decisión de diseño: una reacción solo se crea o se elimina. No hay PUT ni PATCH.",
             "body": {
@@ -2602,13 +2271,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/reactions/{{newReactionId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions",
-                "{{newReactionId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions", "{{newReactionId}}"]
             },
             "body": {
               "mode": "raw",
@@ -2640,13 +2304,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/reactions/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions", "{{nonexistentId}}"]
             }
           }
         },
@@ -2669,13 +2328,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/reactions/{{badId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions",
-                "{{badId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions", "{{badId}}"]
             }
           }
         },
@@ -2698,13 +2352,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/reactions/{{nonexistentId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions",
-                "{{nonexistentId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions", "{{nonexistentId}}"]
             }
           }
         },
@@ -2726,13 +2375,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/reactions/{{newReactionId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions",
-                "{{newReactionId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["reactions", "{{newReactionId}}"]
             }
           }
         }
@@ -2760,12 +2404,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/ruta-que-no-existe",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "ruta-que-no-existe"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["ruta-que-no-existe"]
             }
           }
         },
@@ -2793,12 +2433,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
             },
             "body": {
               "mode": "raw",
@@ -2808,6 +2444,156 @@
                   "language": "json"
                 }
               }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Seguridad",
+      "description": "Casos de autenticación, autorización y ownership.",
+      "item": [
+        {
+          "name": "Login usuario para casos de seguridad",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set(\"userToken\", pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"maria@videohub.com\",\n  \"password\": \"Usuario123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Sin token (401)",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          }
+        },
+        {
+          "name": "Token inválido (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer token-invalido"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          }
+        },
+        {
+          "name": "Usuario sin permiso para categorías (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Categoría no autorizada {{$timestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["categories"]
+            }
+          }
+        },
+        {
+          "name": "Editar recurso ajeno (404 ownership)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Intento no autorizado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/videos/{{videoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "{{videoId}}"]
             }
           }
         }
@@ -2874,6 +2660,24 @@
       "key": "newReactionId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "userToken",
+      "value": ""
     }
-  ]
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  }
 }
