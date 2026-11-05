@@ -16,7 +16,6 @@ const videoFields = {
   description: z.string().trim().max(2000).optional(),
   videoUrl: z.string().url().refine((value) => /^https?:$/.test(new URL(value).protocol), "Debe ser una URL http o https"),
   thumbnailUrl: z.string().url().refine((value) => /^https?:$/.test(new URL(value).protocol), "Debe ser una URL http o https").optional(),
-  authorId: objectId,
   categoryId: objectId,
 };
 
