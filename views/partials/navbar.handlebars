@@ -10,7 +10,8 @@
     </form>
     <div class="cuenta">
       {{#if user}}
-        <span>{{user.username}}</span>
+        <a href="/profile">{{user.username}}</a>
+        {{#if (igual user.role "admin")}}<a href="/admin">Admin</a>{{/if}}
         <form action="/logout" method="post">
           <button class="boton-secundario" type="submit">Salir</button>
         </form>
