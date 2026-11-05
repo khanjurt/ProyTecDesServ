@@ -2,6 +2,9 @@ import type { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import { VideoModel } from "../models/Video.model";
 import { UserModel } from "../models/User.model";
+import { signToken, setAuthCookie } from "./auth.controller";
+import { AppError } from "../middleware/error.middleware";
+import { canManageResource } from "../middleware/auth.middleware";
 
 export function loginPage(req: Request, res: Response) {
   res.render("auth/login", {
@@ -28,6 +31,7 @@ export async function loginView(req: Request, res: Response) {
     return;
   }
 
+  setAuthCookie(res, signToken(user));
   const videos = await VideoModel.find({ "author.userId": user._id }).sort({ publishedAt: -1 }).lean();
   const profileUser = user.toJSON();
   res.locals.user = profileUser;
@@ -42,5 +46,20 @@ export async function registerView(req: Request, res: Response) {
 }
 
 export function logoutView(_req: Request, res: Response) {
+  res.clearCookie("token");
   res.redirect("/");
+}
+
+export async function profileView(req: Request, res: Response) {
+  if (!req.user) throw new AppError(401, "No autenticado");
+  const videos = await VideoModel.find({ "author.userId": req.user._id }).sort({ publishedAt: -1 }).lean();
+  res.render("user/profile", { title: "Mi perfil", user: req.user.toJSON(), videos });
+}
+
+export async function adminView(req: Request, res: Response) {
+  if (!req.user || !canManageResource(req.user._id, req.user) || req.user.role !== "admin") {
+    throw new AppError(403, "No tienes permiso para realizar esta acción");
+  }
+  const [users, videos] = await Promise.all([UserModel.countDocuments(), VideoModel.countDocuments()]);
+  res.render("admin/dashboard", { title: "Panel de administración", users, videos });
 }

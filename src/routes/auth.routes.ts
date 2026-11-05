@@ -13,7 +13,7 @@ router.post("/login", validate({ body: loginBody }), login);
 
 // Endpoints protegidos por sesión
 router.get("/me", requireAuth, me);
-router.post("/logout", requireAuth, logout);
+router.post("/logout", logout);
 
 // Flujo OAuth 2.0 con Google
 router.get("/google", passport.authenticate("google", { scope: ["profile", "email"], session: false }));

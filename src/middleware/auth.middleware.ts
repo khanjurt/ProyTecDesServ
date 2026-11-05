@@ -10,6 +10,10 @@ export interface JwtPayload {
   exp?: number;
 }
 
+export function canManageResource(ownerId: unknown, user?: IUser): boolean {
+  return Boolean(user && (user.role === "admin" || String(ownerId) === String(user._id)));
+}
+
 declare global {
   namespace Express {
     interface User extends IUser {}
