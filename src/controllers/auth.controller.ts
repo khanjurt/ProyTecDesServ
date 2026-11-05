@@ -6,6 +6,31 @@ import { AppError } from "../middleware/error.middleware.js";
 
 const SALT_ROUNDS = 10;
 
+export function signToken(user: IUser): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new AppError(500, "JWT_SECRET no configurado");
+  }
+  const expiresIn = (process.env.JWT_EXPIRES_IN || "2h") as jwt.SignOptions["expiresIn"];
+  return jwt.sign(
+    {
+      sub: user._id.toString(),
+      role: user.role,
+    },
+    secret,
+    { expiresIn }
+  );
+}
+
+export function setAuthCookie(res: Response, token: string): void {
+  res.cookie("token", token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 2 * 60 * 60 * 1000,
+  });
+}
+
 /**
  * POST /api/auth/register
  * Crea un usuario nuevo con contraseña cifrada y rol default 'user'.
@@ -44,27 +69,8 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     throw new AppError(401, "Correo o contraseña incorrectos");
   }
 
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    throw new AppError(500, "JWT_SECRET no configurado");
-  }
-
-  const expiresIn = (process.env.JWT_EXPIRES_IN || "2h") as jwt.SignOptions["expiresIn"];
-  const token = jwt.sign(
-    {
-      sub: user._id.toString(),
-      role: user.role,
-    },
-    secret,
-    { expiresIn }
-  );
-
-  res.cookie("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 2 * 60 * 60 * 1000,
-  });
+  const token = signToken(user);
+  setAuthCookie(res, token);
 
   res.status(200).json({ token, user });
 };
@@ -100,27 +106,8 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
     return;
   }
 
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    throw new AppError(500, "JWT_SECRET no configurado");
-  }
-
-  const expiresIn = (process.env.JWT_EXPIRES_IN || "2h") as jwt.SignOptions["expiresIn"];
-  const token = jwt.sign(
-    {
-      sub: user._id.toString(),
-      role: user.role,
-    },
-    secret,
-    { expiresIn }
-  );
-
-  res.cookie("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 2 * 60 * 60 * 1000,
-  });
+  const token = signToken(user);
+  setAuthCookie(res, token);
 
   res.redirect("/profile");
 };

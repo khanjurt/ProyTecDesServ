@@ -4,7 +4,6 @@ import { objectId } from "./common";
 const fields = {
   name: z.string().trim().min(1).max(50),
   description: z.string().trim().max(300).optional(),
-  createdBy: objectId,
 };
 
 export const createCategoryBody = z.object(fields).strict();

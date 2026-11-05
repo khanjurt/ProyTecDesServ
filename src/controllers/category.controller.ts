@@ -9,9 +9,8 @@ export const getAllCategories = async (_req: Request, res: Response) => {
 };
 
 export const createCategory = async (req: Request, res: Response) => {
-  const { createdBy, ...data } = req.body;
-  if (!await UserModel.exists({ _id: createdBy })) throw AppError.invalidReference("createdBy", "El usuario creador no existe");
-  res.status(201).json(await CategoryModel.create({ ...data, createdBy }));
+  if (!req.user) throw new AppError(401, "No autenticado");
+  res.status(201).json(await CategoryModel.create({ ...req.body, createdBy: req.user._id }));
 };
 
 export const getCategoryById = async (req: Request, res: Response) => {
@@ -39,10 +38,9 @@ export const deleteCategory = async (req: Request, res: Response) => {
 };
 
 async function updateCategoryData(id: string, input: Record<string, any>) {
-  if (input.createdBy && !await UserModel.exists({ _id: input.createdBy })) {
-    throw AppError.invalidReference("createdBy", "El usuario creador no existe");
-  }
-  const category = await CategoryModel.findByIdAndUpdate(id, input, { returnDocument: "after", runValidators: true });
+  const changes = { ...input };
+  delete changes.createdBy;
+  const category = await CategoryModel.findByIdAndUpdate(id, changes, { returnDocument: "after", runValidators: true });
   if (!category) throw new AppError(404, "Categoría no encontrada");
   if (input.name) await VideoModel.updateMany({ "category.categoryId": category._id }, { "category.name": category.name });
   return category;

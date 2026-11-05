@@ -3,9 +3,12 @@ import { Strategy as GoogleStrategy, Profile, VerifyCallback } from "passport-go
 import { UserModel, IUser } from "../models/User.model.js";
 
 export function configurePassport(): void {
-  const clientID = process.env.GOOGLE_CLIENT_ID || "dummy-google-client-id";
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET || "dummy-google-client-secret";
-  const callbackURL = process.env.GOOGLE_CALLBACK_URL || "http://localhost:3000/api/auth/google/callback";
+  const { GOOGLE_CLIENT_ID: clientID, GOOGLE_CLIENT_SECRET: clientSecret, GOOGLE_CALLBACK_URL: callbackURL } = process.env;
+
+  if (!clientID || !clientSecret || !callbackURL) {
+    console.warn("Google OAuth no está configurado; define sus variables de entorno para habilitarlo.");
+    return;
+  }
 
   passport.use(
     new GoogleStrategy(
@@ -20,7 +23,7 @@ export function configurePassport(): void {
           const googleId = profile.id;
           const emailEntry = profile.emails?.find((e) => (e as any).verified === true || (e as any).verified === "true") || profile.emails?.[0];
           const email = emailEntry?.value?.toLowerCase();
-          const isVerified = Boolean((emailEntry as any)?.verified ?? true);
+          const isVerified = (emailEntry as any)?.verified === true || (emailEntry as any)?.verified === "true";
 
           // 1. Buscar si ya existe un usuario con este googleId
           let user = await UserModel.findOne({ googleId });

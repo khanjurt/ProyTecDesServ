@@ -3,7 +3,6 @@ import { objectId } from "./common";
 
 export const createReactionBody = z.object({
   video: objectId,
-  user: objectId,
   type: z.literal("like").default("like"),
 }).strict();
 
