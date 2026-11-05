@@ -59,9 +59,10 @@ const UserSchema = new Schema<IUser>(
   {
     timestamps: true,
     toJSON: {
-      // Garantiza que el hash de la contraseña y la versión interna nunca salgan en las respuestas JSON
+      // Garantiza que el hash de la contraseña, el googleId y la versión interna nunca salgan en las respuestas JSON
       transform: (_doc: unknown, ret: Record<string, any>) => {
         delete ret.passwordHash;
+        delete ret.googleId;
         delete ret.__v;
         return ret;
       },
@@ -69,6 +70,7 @@ const UserSchema = new Schema<IUser>(
     toObject: {
       transform: (_doc: unknown, ret: Record<string, any>) => {
         delete ret.passwordHash;
+        delete ret.googleId;
         delete ret.__v;
         return ret;
       },
