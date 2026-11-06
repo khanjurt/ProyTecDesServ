@@ -7,6 +7,7 @@ const textoComentario = z
   .min(1, "El comentario no puede estar vacío")
   .max(1000, "El comentario no puede exceder los 1000 caracteres");
 
+//PoSt /api/comments - El autor no se recibe del cliente, es el usuario con sesion (req.user)
 export const createCommentBody = z
   .object({
     video: objectId,
