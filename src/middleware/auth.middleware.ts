@@ -10,9 +10,10 @@ export interface JwtPayload {
   exp?: number;
 }
 
-export function canManageResource(ownerId: unknown, user?: IUser): boolean {
-  return Boolean(user && (user.role === "admin" || String(ownerId) === String(user._id)));
-}
+//quiero probar si puedo eliminar esta funcion, lo dejo comentado
+//export function canManageResource(ownerId: unknown, user?: IUser): boolean {
+//  return Boolean(user && (user.role === "admin" || String(ownerId) === String(user._id)));
+//}
 
 declare global {
   namespace Express {
@@ -130,4 +131,17 @@ export async function optionalAuth(req: Request, res: Response, next: NextFuncti
   } catch {
     return next();
   }
+}
+
+/**
+ * Middleware que protege las Vistas, si no hay sesion redirige al login de responder 401 en JSON
+ * Usa req.user, que ya dejo optionalAuth (fue registrado globalmente en app.ts)
+*/
+
+export function requireAuthView(req: Request, res: Response, next: NextFunction): void {
+  if (!req.user) {
+    res.redirect("/login");
+    return;
+  }
+  next();
 }
