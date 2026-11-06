@@ -1,29 +1,43 @@
 import passport from "passport";
 import { Strategy as GoogleStrategy, Profile, VerifyCallback } from "passport-google-oauth20";
-import { UserModel, IUser } from "../models/User.model.js";
+import { UserModel } from "../models/User.model.js";
+
+// Las tres variables son obligatorias para el login con Google.
+// Si falta alguna, el login con Google queda deshabilitado y las rutas /api/auth/google responden 503.
+
+export function isGoogleConfigured(): boolean {
+  return Boolean(
+    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_CALLBACK_URL
+  );
+}
+
+// Google marca el correo con verified: true, dependiendo de la version puede llegar como "true"
+function isVerifiedEmail(entry: unknown): boolean {
+  const verified = (entry as { verified?: unknown } | undefined)?.verified;
+  return verified === true || verified === "true";
+}
 
 export function configurePassport(): void {
-  const { GOOGLE_CLIENT_ID: clientID, GOOGLE_CLIENT_SECRET: clientSecret, GOOGLE_CALLBACK_URL: callbackURL } = process.env;
-
-  if (!clientID || !clientSecret || !callbackURL) {
-    console.warn("Google OAuth no está configurado; define sus variables de entorno para habilitarlo.");
+  if (!isGoogleConfigured()) {
+    console.warn(
+      "[VideoHub] Login con Google deshabilitado: define GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_CALLBACK_URL en el .env (ver README)."
+    );
     return;
   }
 
   passport.use(
     new GoogleStrategy(
       {
-        clientID,
-        clientSecret,
-        callbackURL,
+        clientID: process.env.GOOGLE_CLIENT_ID as string,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+        callbackURL: process.env.GOOGLE_CALLBACK_URL as string,
         scope: ["profile", "email"],
       },
       async (_accessToken: string, _refreshToken: string, profile: Profile, done: VerifyCallback) => {
         try {
           const googleId = profile.id;
-          const emailEntry = profile.emails?.find((e) => (e as any).verified === true || (e as any).verified === "true") || profile.emails?.[0];
-          const email = emailEntry?.value?.toLowerCase();
-          const isVerified = (emailEntry as any)?.verified === true || (emailEntry as any)?.verified === "true";
+          const verifiedEntry = profile.emails?.find(isVerifiedEmail);
+          const email = (verifiedEntry ?? profile.emails?.[0])?.value?.toLowerCase();
 
           // 1. Buscar si ya existe un usuario con este googleId
           let user = await UserModel.findOne({ googleId });
@@ -32,13 +46,18 @@ export function configurePassport(): void {
           }
 
           // 2. Si no tiene googleId, buscar por correo (solo si el proveedor lo marca como verificado)
-          if (email && isVerified) {
+          if (email && verifiedEntry) {
             user = await UserModel.findOne({ email });
             if (user) {
               user.googleId = googleId;
               await user.save();
               return done(null, user);
             }
+          }
+
+          // Un correo SIN verificar que ya pertenece a otra cuenta no se vincula ni se duplica: se rechaza el acceso
+          if (email && (await UserModel.exists({ email }))) {
+            return done(null, false);
           }
 
           // 3. Si no existe, crear con el rol por defecto (user) y sin contraseña
