@@ -111,23 +111,99 @@ npm run build && npm start
 
 Si no puede conectarse a MongoDB, el servidor muestra un mensaje claro y termina el proceso.
 
-## Autenticación y permisos
+## Autenticación, proveedor externo y permisos
 
-La API usa JWT. El token se devuelve en `POST /api/auth/login` y también se guarda en una cookie `httpOnly` llamada `token`; las rutas protegidas aceptan además `Authorization: Bearer <token>`. Los tokens contienen únicamente el id y rol del usuario y expiran según `JWT_EXPIRES_IN`.
+### Mecanismo de sesión
 
-Google OAuth se inicia en `/api/auth/google`. En Google Cloud Console se debe crear un cliente OAuth 2.0, agregar `GOOGLE_CALLBACK_URL` como URI de redirección autorizada y copiar el client ID y secret al archivo `.env`. El callback vincula cuentas por `googleId` o por correo verificado y usa el mismo JWT que el login con contraseña.
+VideoHub utiliza **JWT** como mecanismo de sesión. El token:
 
-| Recurso/operación | Público | Sesión | Dueño | Admin |
+- Se genera después de iniciar sesión con correo y contraseña o con Google.
+- Contiene únicamente el id del usuario (`sub`) y su rol (`role`).
+- Expira según `JWT_EXPIRES_IN`, configurado por defecto en `2h`.
+- Se almacena en una cookie `httpOnly` llamada `token`.
+- También se devuelve en `POST /api/auth/login` para clientes que utilicen `Authorization: Bearer <token>`.
+- Usa `secure: true` automáticamente en producción y `sameSite: "lax"`.
+
+Las rutas protegidas validan la cookie o el encabezado `Authorization`. Si falta el token, es inválido, expiró o el usuario ya no existe, responden `401 Unauthorized`. `POST /api/auth/logout` elimina la cookie de sesión.
+
+### Login con Google
+
+El proveedor externo utilizado es **Google OAuth 2.0**, mediante `passport-google-oauth20`. El flujo utiliza:
+
+```text
+GET /api/auth/google
+GET /api/auth/google/callback
+```
+
+Para configurarlo:
+
+1. Accede a [Google Cloud Console](https://console.cloud.google.com/).
+2. Crea o selecciona un proyecto.
+3. Configura la pantalla de consentimiento OAuth.
+4. Crea un cliente OAuth 2.0 de tipo **Aplicación web**.
+5. Agrega esta URI en **Authorized redirect URIs**:
+
+   ```text
+   http://localhost:3000/api/auth/google/callback
+   ```
+
+6. Copia las credenciales en `.env`:
+
+   ```env
+   GOOGLE_CLIENT_ID=tu-client-id
+   GOOGLE_CLIENT_SECRET=tu-client-secret
+   GOOGLE_CALLBACK_URL=http://localhost:3000/api/auth/google/callback
+   ```
+
+7. Reinicia el servidor y abre `/login`.
+8. Selecciona **Iniciar sesión con Google**.
+
+Si falta alguna de las tres variables, Google OAuth queda deshabilitado y sus endpoints responden `503`. Cuando Google devuelve un correo verificado, el sistema vincula la cuenta existente por correo o crea un usuario nuevo con rol `user` y sin contraseña local. El usuario autenticado con Google recibe la misma cookie JWT y los mismos permisos que uno autenticado con contraseña.
+
+### Usuarios de prueba
+
+El comando `npm run seed` crea las siguientes cuentas:
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| `admin` | `admin@videohub.com` | `Admin123!` |
+| `user` | `maria@videohub.com` | `Usuario123!` |
+| `user` | `carlos@videohub.com` | `Usuario123!` |
+| `user` | `ana@videohub.com` | `Usuario123!` |
+| `user` | `luis@videohub.com` | `Usuario123!` |
+| `user` | `sofia@videohub.com` | `Usuario123!` |
+
+Estas credenciales son únicamente para desarrollo local.
+
+### Matriz de permisos
+
+`Público` no requiere sesión. `Sesión` requiere un JWT válido. `Dueño` significa el propietario del recurso. `Admin` significa un usuario con rol `admin`.
+
+| Endpoint | Público | Sesión | Dueño | Admin |
 |---|---:|---:|---:|---:|
-| Consultar videos, categorías, comentarios y perfiles | Sí | Sí | - | Sí |
-| Crear video, comentario o reacción | No | Sí | - | Sí |
-| Editar/eliminar videos y comentarios | No | - | Sí | Sí |
-| Eliminar reacciones | No | - | Sí | Sí |
-| Crear, editar y eliminar categorías | No | - | No | Sí |
-| Administrar usuarios | No | - | Sí, solo su cuenta | Sí |
-| `/api/auth/me` y `/api/auth/logout` | No | Sí | - | Sí |
+| `POST /api/auth/register` | Sí | - | - | - |
+| `POST /api/auth/login` | Sí | - | - | - |
+| `GET /api/auth/google` y callback | Sí, configurado | - | - | - |
+| `GET /api/auth/me` y `POST /api/auth/logout` | No | Sí | - | Sí |
+| `GET /api/users` y `POST /api/users` | No | - | - | Sí |
+| `GET /api/users/:id` y `/videos` | Sí | - | - | - |
+| `PUT/PATCH /api/users/:id` | No | - | Sí | - |
+| `DELETE /api/users/:id` | No | - | Sí | Sí |
+| `PATCH /api/users/:id/role` | No | - | - | Sí |
+| `GET /api/videos` y `GET /api/videos/:id` | Sí | - | - | - |
+| `POST /api/videos` | No | Sí | - | Sí |
+| `PUT/PATCH/DELETE /api/videos/:id` | No | - | Sí | Sí |
+| `GET /api/comments` y `GET /api/comments/:id` | Sí | - | - | - |
+| `POST /api/comments` | No | Sí | - | Sí |
+| `PUT/PATCH /api/comments/:id` | No | - | Sí | - |
+| `DELETE /api/comments/:id` | No | - | Sí | Sí |
+| `GET /api/reactions` y `POST /api/reactions` | No | Sí | - | Sí |
+| `GET /api/reactions/:id` | No | - | Sí | Sí |
+| `DELETE /api/reactions/:id` | No | - | Sí | - |
+| `GET /api/categories` y `GET /api/categories/:id` | Sí | - | - | - |
+| `POST/PUT/PATCH/DELETE /api/categories` | No | - | - | Sí |
 
-Los recursos ajenos responden `404` para no revelar su existencia. El propietario siempre se toma del token, nunca del body. El seed crea `admin@videohub.com` / `Admin123!` y cinco usuarios `@videohub.com` / `Usuario123!` para desarrollo.
+Las reacciones no se editan: sus endpoints `PUT/PATCH` responden `405`. Los campos `authorId`, `user` y `createdBy` enviados por el cliente se ignoran; el servidor determina la propiedad usando la sesión autenticada. Los videos y comentarios ajenos responden `403`; las reacciones ajenas responden `404` para no revelar su existencia.
 
 ## Colección de peticiones
 
