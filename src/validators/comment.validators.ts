@@ -7,12 +7,10 @@ const textoComentario = z
   .min(1, "El comentario no puede estar vacío")
   .max(1000, "El comentario no puede exceder los 1000 caracteres");
 
-// POST /api/comments
-// Como la autenticación completa es para la siguiente entrega, authorId se envía en el body
+//PoSt /api/comments - El autor no se recibe del cliente, es el usuario con sesion (req.user)
 export const createCommentBody = z
   .object({
     video: objectId,
-    authorId: objectId,
     content: textoComentario,
   })
   .strict();

@@ -1,11 +1,16 @@
-import dotenv from "dotenv";
-import mongoose from 'mongoose';
-import app from './app.js';
-
-dotenv.config({ quiet: true});
+import "dotenv/config";
+import mongoose from "mongoose";
+import app from "./app.js";
 
 const port = process.env.PORT || 3000;
-const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/videohub';
+const mongoUri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/videohub";
+
+// Validación de variables críticas: Si falta JWT_SECRET el servidor no arranca
+if (!process.env.JWT_SECRET) {
+  console.error("\n[VideoHub Error]: La variable de entorno JWT_SECRET no está definida.");
+  console.error("Copia .env.example a .env y define un secreto seguro para JWT.");
+  process.exit(1);
+}
 
 async function start() {
   try {

@@ -1,6 +1,5 @@
 import type { Request, Response } from "express";
 import { CommentModel } from "../models/Comment.model";
-import { UserModel } from "../models/User.model";
 import { VideoModel } from "../models/Video.model";
 import { AppError } from "../middleware/error.middleware";
 
@@ -34,17 +33,14 @@ export const getCommentById = async (req: Request, res: Response) => {
 // POST /api/comments
 // Valida la existencia de las entidades foráneas y guarda el snapshot del autor
 export const createComment = async (req: Request, res: Response) => {
-  const { video, authorId, content } = req.body;
+  const { video, content } = req.body;
 
   const videoExiste = await VideoModel.exists({ _id: video });
   if (!videoExiste) {
     throw AppError.invalidReference("video", "El video especificado no existe");
   }
 
-  const author = await UserModel.findById(authorId);
-  if (!author) {
-    throw AppError.invalidReference("authorId", "El usuario autor no existe");
-  }
+  const author = req.user!;
 
   const comment = await CommentModel.create({
     video,
