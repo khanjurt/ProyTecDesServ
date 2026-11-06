@@ -1,11 +1,9 @@
 import type { Request, Response } from "express";
 import { VideoModel } from "../models/Video.model";
-import { UserModel } from "../models/User.model";
 import { CategoryModel } from "../models/Category.model";
 import { CommentModel } from "../models/Comment.model";
 import { ReactionModel } from "../models/Reaction.model";
 import { AppError } from "../middleware/error.middleware";
-import { canManageResource } from "../middleware/auth.middleware";
 
 export function videoFilter(query: { search?: string; category?: string; author?: string }) {
   const filter: Record<string, any> = {};
@@ -34,10 +32,11 @@ export const getAllVideos = async ( _req: Request, res: Response) => {
 
 export const createVideo = async (req: Request, res: Response) => {
   const { categoryId, ...data } = req.body;
-  if (!req.user) throw new AppError(401, "No autenticado");
-  const [author, category] = await Promise.all([UserModel.findById(req.user._id), CategoryModel.findById(categoryId)]);
-  if (!author) throw new AppError(401, "El usuario asociado a la sesión ya no existe");
+  const category = await CategoryModel.findById(categoryId);
   if (!category) throw AppError.invalidReference("categoryId", "La categoría especificada no existe");
+
+  // El autor es el usuario con sesion nunca viene del body
+  const author = req.user!;
   const video = await VideoModel.create({
     ...data,
     author: { userId: author._id, username: author.username },
@@ -55,20 +54,18 @@ export const getVideoById = async (req: Request, res: Response) => {
 };
 
 export const updateVideo = async (req: Request, res: Response) => {
-  const video = await updateVideoData(String(req.params.id), req.body, req.user);
+  const video = await updateVideoData(String(req.params.id), req.body);
   res.status(200).json(video);
 };
 
 export const patchVideo = async (req: Request, res: Response) => {
-  const video = await updateVideoData(String(req.params.id), req.body, req.user);
+  const video = await updateVideoData(String(req.params.id), req.body);
   res.status(200).json(video);
 };
 
 export const deleteVideo = async (req: Request, res: Response) => {
-  const video = await VideoModel.findById(req.params.id);
+  const video = await VideoModel.findByIdAndDelete(req.params.id);
   if (!video) throw new AppError(404, "Video no encontrado");
-  if (!canManageResource(video.author.userId, req.user)) throw new AppError(404, "Video no encontrado");
-  await video.deleteOne();
   await Promise.all([
     CommentModel.deleteMany({ video: video._id }),
     ReactionModel.deleteMany({ video: video._id }),
@@ -76,20 +73,12 @@ export const deleteVideo = async (req: Request, res: Response) => {
   res.status(200).json({ message: "Video eliminado correctamente" });
 };
 
-async function updateVideoData(id: string, input: Record<string, any>, user: Request["user"]) {
-  const current = await VideoModel.findById(id);
-  if (!current || !canManageResource(current.author.userId, user)) {
-    throw new AppError(404, "Video no encontrado");
-  }
+async function updateVideoData(id: string, input: Record<string, any>) {
   const changes: Record<string, any> = { ...input };
   if (input.categoryId) {
-    const [author, category] = await Promise.all([
-      UserModel.findById(current.author.userId),
-      CategoryModel.findById(input.categoryId),
-    ]);
-    if (input.categoryId && !category) throw AppError.invalidReference("categoryId", "La categoría especificada no existe");
-    if (author) changes.author = { userId: author._id, username: author.username };
-    if (category) changes.category = { categoryId: category._id, name: category.name };
+    const category = await CategoryModel.findById(input.categoryId);
+    if (!category) throw AppError.invalidReference("categoryId", "La categoría especificada no existe");
+    changes.category = { categoryId: category._id, name: category.name };
   }
   delete changes.categoryId;
   const video = await VideoModel.findByIdAndUpdate(id, changes, { returnDocument: "after", runValidators: true });
