@@ -93,7 +93,7 @@ export const videoOwnerOrAdmin = requireOwnership({
   deniedMessage: "Solo el autor del video o un administrador pueden modificarlo",
 });
 
-// Editar un comentario, solo el autor y el admin
+// Editar un comentario, solo el autor, tambien para el admin
 export const commentOwner = requireOwnership({
   load: async (id) => CommentModel.findById(id).exec(),
   ownerId: (comment) => comment.author.userId,
@@ -121,7 +121,7 @@ export const reactionOwnerOrAdmin = requireOwnership({
   deniedMessage: "No tienes permiso sobre esta reacción",
 });
 
-// Quitar un "me gusta", solo su dueño y el admin
+// Quitar un "me gusta", solo su dueño, tambien para el admin
 export const reactionOwner = requireOwnership({
   load: async (id) => ReactionModel.findById(id).exec(),
   ownerId: (reaction) => reaction.user,

@@ -10,10 +10,6 @@ export interface JwtPayload {
   exp?: number;
 }
 
-//quiero probar si puedo eliminar esta funcion, lo dejo comentado
-//export function canManageResource(ownerId: unknown, user?: IUser): boolean {
-//  return Boolean(user && (user.role === "admin" || String(ownerId) === String(user._id)));
-//}
 
 declare global {
   namespace Express {

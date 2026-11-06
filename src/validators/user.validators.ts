@@ -14,7 +14,6 @@ const camposPerfil = {
     .max(72, "Debe tener entre 8 y 72 caracteres"),
   description: z.string().trim().max(300, "Máximo 300 caracteres").optional(),
   profileImage: urlOpcional.optional(),
-  role: z.enum(["user", "admin"]).optional(),
 };
 
 // El rol NO forma parte del perfil, solo un admin lo puede cambiar (POST /users y PATCH /users/:id/role)
@@ -37,6 +36,9 @@ export const patchUserBody = z
   .partial()
   .strict()
   .refine(alMenosUnCampo, MENSAJE_ALMENOS_UNO);
+
+// PATCH /users/:id/role solo admins
+export const roleBody = z.object({ role: z.enum(["user", "admin"]) }).strict();
 
 // GET /users?role=
 export const listUsersQuery = z
