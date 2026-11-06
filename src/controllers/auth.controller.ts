@@ -1,35 +1,10 @@
 import type { Request, Response } from "express";
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
 import { UserModel, IUser } from "../models/User.model.js";
 import { AppError } from "../middleware/error.middleware.js";
+import { signSessionToken, setSessionCookie, clearSessionCookie } from "../config/session.js";
 
 const SALT_ROUNDS = 10;
-
-export function signToken(user: IUser): string {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    throw new AppError(500, "JWT_SECRET no configurado");
-  }
-  const expiresIn = (process.env.JWT_EXPIRES_IN || "2h") as jwt.SignOptions["expiresIn"];
-  return jwt.sign(
-    {
-      sub: user._id.toString(),
-      role: user.role,
-    },
-    secret,
-    { expiresIn }
-  );
-}
-
-export function setAuthCookie(res: Response, token: string): void {
-  res.cookie("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 2 * 60 * 60 * 1000,
-  });
-}
 
 /**
  * POST /api/auth/register
@@ -69,8 +44,8 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     throw new AppError(401, "Correo o contraseña incorrectos");
   }
 
-  const token = signToken(user);
-  setAuthCookie(res, token);
+  const token = signSessionToken(user);
+  setSessionCookie(res, token);
 
   res.status(200).json({ token, user });
 };
@@ -91,7 +66,7 @@ export const me = async (req: Request, res: Response): Promise<void> => {
  * Invalida la sesión del cliente eliminando la cookie de autenticación.
  */
 export const logout = async (_req: Request, res: Response): Promise<void> => {
-  res.clearCookie("token");
+  clearSessionCookie(res);
   res.status(200).json({ message: "Sesión cerrada correctamente" });
 };
 
@@ -106,8 +81,7 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
     return;
   }
 
-  const token = signToken(user);
-  setAuthCookie(res, token);
+  setSessionCookie(res, signSessionToken(user));
 
   res.redirect("/profile");
 };
