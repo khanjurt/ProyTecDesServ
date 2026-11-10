@@ -50,6 +50,7 @@ export function configurePassport(): void {
             user = await UserModel.findOne({ email });
             if (user) {
               user.googleId = googleId;
+              user.emailVerified = true;
               await user.save();
               return done(null, user);
             }
@@ -83,6 +84,7 @@ export function configurePassport(): void {
             username: candidateUsername,
             email: email || `${googleId}@google.oauth`,
             googleId,
+            emailVerified: Boolean(verifiedEntry),
             role: "user",
             description: "Usuario registrado a través de Google OAuth",
             profileImage: profile.photos?.[0]?.value || "",
