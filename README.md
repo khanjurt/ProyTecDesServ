@@ -35,6 +35,7 @@ El proyecto es un **monorepo**: en un mismo repositorio viven la **API REST** (`
 | **tsx** | Ejecución de TypeScript en desarrollo (`npm run dev`) y del seed. |
 | **rimraf** | Limpia la carpeta `dist/` antes de compilar. |
 | **Postman** | Colección de peticiones autenticadas y casos de seguridad. |
+| **Nodemailer** | Servicio de envío de correos electrónicos y plantillas transaccionales (Entrega 3). |
 
 `jsonwebtoken` se usa para la autenticación de la entrega 2. `multer` queda reservado para la subida de archivos.
 
@@ -95,10 +96,11 @@ Borra las colecciones y las llena con 6 usuarios, 6 categorías, 12 videos, 18 c
 
 Cuentas de prueba:
 
-| Rol | Correo | Contraseña |
-|---|---|---|
-| admin | `admin@videohub.com` | `Admin123!` |
-| user | `maria@videohub.com` (también `carlos`, `ana`, `luis` y `sofia` @videohub.com) | `Usuario123!` |
+| Rol | Correo | Contraseña | Estado de Correo |
+|---|---|---|---|
+| admin | `admin@videohub.com` | `Admin123!` | Verificado (`emailVerified: true`) |
+| user | `maria@videohub.com` (también `carlos`, `ana`, `luis` y `sofia` @videohub.com) | `Usuario123!` | Verificado (`emailVerified: true`) |
+| user (sin verificar) | `sin_verificar@videohub.com` | `Usuario123!` | No verificado (`emailVerified: false`, prueba 403) |
 
 ### 5. Compilar y arrancar el servidor
 
@@ -125,12 +127,71 @@ Si no puede conectarse a MongoDB, el servidor muestra un mensaje claro y termina
 
 | Endpoint | Qué hace | Respuestas |
 |---|---|---|
-| `POST /api/auth/register` | Crea un usuario con rol `user` | `201`; `409` correo o usuario repetido; `400` cuerpo inválido o si envía `role` |
-| `POST /api/auth/login` | Inicia sesión | `200` con el token; `401` "Correo o contraseña incorrectos" (no revela si el correo existe) |
-| `GET /api/auth/me` | Usuario de la sesión actual | `200`; `401` sin sesión |
+| `POST /api/auth/register` | Crea un usuario con rol `user` y envía correo de verificación | `201`; `409` correo o usuario repetido; `400` cuerpo inválido |
+| `POST /api/auth/login` | Inicia sesión (no bloquea si no está verificado) | `200` con el token; `401` "Correo o contraseña incorrectos" |
+| `GET /api/auth/me` | Usuario de la sesión actual (incluye `emailVerified`) | `200`; `401` sin sesión |
 | `POST /api/auth/logout` | Cierra la sesión (borra la cookie) | `200`; `401` sin sesión |
+| `POST /api/auth/verify-email` | Verifica la cuenta con token criptográfico | `200` verificado; `400` token inválido, expirado o ya usado |
+| `GET /api/auth/verify-email?token=` | Enlace directo para verificar cuenta desde navegador | `200` JSON o redirige a login en navegador; `400` inválido |
+| `POST /api/auth/resend-verification` | Reenvía token nuevo de verificación (invalida anteriores) | `200` reenviado (o `200` informativo si ya estaba verificado); `401` sin sesión |
+| `POST /api/auth/forgot-password` | Solicita recuperación (anti-enumeración de cuentas) | `200` genérico siempre; si existe envía correo con token de 1h |
+| `POST /api/auth/reset-password` | Actualiza la contraseña usando token de un solo uso | `200` actualizada; `400` token inválido/expirado o contraseña inválida |
 | `GET /api/auth/google` | Inicia el login con Google | Redirige a Google; `503` si faltan las credenciales en el `.env` |
 | `GET /api/auth/google/callback` | Termina el login con Google | Crea la sesión y redirige a `/profile` |
+
+## Servicio de correos y tokens de un solo uso (Entrega 3)
+
+El sistema centraliza todos los envíos en `src/services/mail.service.ts` usando **Nodemailer**. Las peticiones HTTP nunca fallan si el servidor de correo no responde (tolerancia a fallos con captura de errores y registro de advertencia).
+
+### Tokens criptográficos seguros
+
+La verificación de correo y el restablecimiento de contraseñas utilizan tokens generados con:
+```ts
+crypto.randomBytes(32).toString('hex')
+```
+- **Almacenamiento:** En la base de datos se almacena únicamente el **hash SHA-256** del token, su propósito (`verify-email` o `reset-password`), el id del usuario y su fecha de expiración. El token en texto plano solo viaja en el enlace enviado por correo.
+- **Vigencia:** 24 horas para verificación de cuenta (`VERIFY_TOKEN_TTL=24h`) y 1 hora para restablecimiento de contraseña (`RESET_TOKEN_TTL=1h`), ambas configurables en el `.env`.
+- **Un solo uso:** Al utilizarse un token se invalida registrando `usedAt`, impidiendo cualquier reutilización. Al solicitar un nuevo enlace de verificación o reseteo, se invalidan los tokens previos pendientes del usuario.
+
+### Tabla de correos que envía la API
+
+| Correo | Asunto | Disparador | Destinatario |
+|---|---|---|---|
+| **Verificación de cuenta** | `[VideoHub] Verifica tu cuenta de correo electrónico` | Registro (`POST /api/auth/register`) o reenvío (`POST /api/auth/resend-verification`) | El usuario recién registrado |
+| **Recuperación de contraseña** | `[VideoHub] Restablece tu contraseña` | Solicitud de olvido (`POST /api/auth/forgot-password`) | El usuario propietario de la cuenta |
+| **Notificación de dominio (VideoHub)** | `[VideoHub] Nuevo comentario en tu video: "<título>"` | Publicación de un nuevo comentario (`POST /api/comments`) | El autor/dueño del video comentado |
+
+### Cómo configurar y ver los correos enviados
+
+Se ofrecen dos opciones sencillas sin costo:
+
+1. **Ethereal Email (Automático en Desarrollo):**
+   Si dejas vacías las variables `SMTP_HOST` y `SMTP_USER` en tu `.env`, VideoHub crea automáticamente una bandeja temporal en [Ethereal](https://ethereal.email) al arrancar. Cada vez que se envía un correo, el servidor imprime en consola la URL directa para abrirlo y ver cómo luce en tu navegador.
+2. **Mailtrap / SMTP Personal:**
+   Para usar una bandeja persistente de prueba, regístrate gratis en [Mailtrap](https://mailtrap.io/), crea un *Inboxes* de prueba y define en tu `.env`:
+   ```env
+   SMTP_HOST=sandbox.smtp.mailtrap.io
+   SMTP_PORT=2525
+   SMTP_USER=tu_usuario_mailtrap
+   SMTP_PASS=tu_password_mailtrap
+   SMTP_SECURE=false
+   EMAIL_FROM="VideoHub" <no-reply@videohub.com>
+   APP_URL=http://localhost:3000
+   ```
+
+### Qué puede hacer un usuario sin verificar y qué requiere verificación
+
+- **Acciones permitidas sin verificar:** Un usuario registrado que aún no ha verificado su correo puede iniciar sesión (`POST /api/auth/login`), consultar su información (`GET /api/auth/me`), navegar por el catálogo público de videos, ver reproducciones y consultar comentarios.
+- **Acción restringida (Exige verificación):** Publicar contenido audiovisual (`POST /api/videos`) está protegido mediante el middleware `requireVerifiedEmail`. Si un usuario sin verificar intenta subir un video, el API responde `403 Forbidden` con el siguiente código distinguible:
+  ```json
+  {
+    "error": {
+      "message": "Verifica tu correo para realizar esta acción",
+      "code": "EMAIL_NOT_VERIFIED"
+    }
+  }
+  ```
+  Los usuarios federados mediante Google OAuth quedan automáticamente verificados si Google certifica la dirección (`verified: true`).
 
 ## Configurar el login con Google (paso a paso)
 
