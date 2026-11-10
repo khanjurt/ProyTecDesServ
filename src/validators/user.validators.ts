@@ -52,3 +52,32 @@ export const loginBody = z
     password: z.string().min(1, "Es obligatorio"),
   })
   .strict();
+
+// POST /auth/verify-email
+export const verifyEmailBody = z
+  .object({
+    token: z.string().trim().min(1, "El token de verificación es obligatorio"),
+  })
+  .strict();
+
+// GET /auth/verify-email?token=
+export const verifyEmailQuery = z
+  .object({
+    token: z.string().trim().min(1, "El token de verificación es obligatorio"),
+  })
+  .strict();
+
+// POST /auth/forgot-password
+export const forgotPasswordBody = z
+  .object({
+    email: z.string().trim().toLowerCase().email("Debe ser un correo válido"),
+  })
+  .strict();
+
+// POST /auth/reset-password
+export const resetPasswordBody = z
+  .object({
+    token: z.string().trim().min(1, "El token de recuperación es obligatorio"),
+    password: camposPerfil.password,
+  })
+  .strict();
