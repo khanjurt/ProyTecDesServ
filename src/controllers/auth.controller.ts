@@ -1,25 +1,55 @@
 import type { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import { UserModel, IUser } from "../models/User.model.js";
+import { TokenModel } from "../models/Token.model.js";
 import { AppError } from "../middleware/error.middleware.js";
 import { signSessionToken, setSessionCookie, clearSessionCookie } from "../config/session.js";
+import {
+  generateSecureToken,
+  hashToken,
+  getVerifyTokenExpiry,
+  getResetTokenExpiry,
+} from "../utils/token.js";
+import {
+  sendVerificationEmail,
+  sendPasswordResetEmail,
+} from "../services/mail.service.js";
 
 const SALT_ROUNDS = 10;
 
 /**
  * POST /api/auth/register
- * Crea un usuario nuevo con contraseña cifrada y rol default 'user'.
- * Si el correo o username ya existen, el índice único de MongoDB lanza 11000 y el error.middleware responde 409.
+ * Crea un usuario nuevo con contraseña cifrada, rol 'user' y correo sin verificar.
+ * Emite un token criptográfico de 32 bytes y envía el correo de verificación.
+ * Si el correo falla, la petición responde 201 exitosamente de todas formas.
  */
 export const register = async (req: Request, res: Response): Promise<void> => {
   const { password, ...data } = req.body;
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-  // Forzar rol user por defecto (nunca permitir que el cliente lo defina en registro)
+  // Forzar rol 'user' y emailVerified 'false' por defecto
   const user = await UserModel.create({
     ...data,
     role: "user",
+    emailVerified: false,
     passwordHash,
+  });
+
+  // Generar token de verificación de un solo uso (32 bytes aleatorios)
+  const { rawToken, tokenHash } = generateSecureToken();
+  await TokenModel.create({
+    tokenHash,
+    userId: user._id,
+    purpose: "verify-email",
+    expiresAt: getVerifyTokenExpiry(),
+  });
+
+  // Envío del correo en segundo plano tolerante a fallos
+  sendVerificationEmail(
+    { email: user.email, username: user.username },
+    rawToken
+  ).catch((err) => {
+    console.warn(`[VideoHub Auth] Error al enviar correo de verificación: ${err?.message || err}`);
   });
 
   res.status(201).json(user);
@@ -28,8 +58,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 /**
  * POST /api/auth/login
  * Inicia sesión verificando credenciales con bcrypt.
- * Si fallan, responde 401 con mensaje genérico ("Correo o contraseña incorrectos").
- * Si es válido, genera el token JWT con sub y role, y además setea una cookie httpOnly.
+ * No bloquea el acceso si el correo no está verificado (el usuario puede entrar y ver qué le falta).
  */
 export const login = async (req: Request, res: Response): Promise<void> => {
   const { email, password } = req.body;
@@ -52,7 +81,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
 /**
  * GET /api/auth/me
- * Retorna los datos del usuario autenticado en la sesión actual (sin contraseña).
+ * Retorna los datos del usuario autenticado en la sesión actual (incluye emailVerified, sin contraseña).
  */
 export const me = async (req: Request, res: Response): Promise<void> => {
   if (!req.user) {
@@ -71,6 +100,183 @@ export const logout = async (_req: Request, res: Response): Promise<void> => {
 };
 
 /**
+ * POST /api/auth/verify-email o GET /api/auth/verify-email?token=...
+ * Valida el token criptográfico de verificación, marca el usuario con emailVerified = true
+ * e invalida el token consumido.
+ */
+export const verifyEmail = async (req: Request, res: Response): Promise<void> => {
+  const token = (req.body?.token || req.query?.token) as string | undefined;
+
+  if (!token || typeof token !== "string" || !token.trim()) {
+    throw new AppError(400, "Token de verificación no proporcionado");
+  }
+
+  const tokenHash = hashToken(token);
+  const tokenDoc = await TokenModel.findOne({
+    tokenHash,
+    purpose: "verify-email",
+  });
+
+  if (!tokenDoc || tokenDoc.usedAt || tokenDoc.expiresAt < new Date()) {
+    throw new AppError(400, "Token de verificación inválido, expirado o ya utilizado");
+  }
+
+  // Marcar token como utilizado
+  tokenDoc.usedAt = new Date();
+  await tokenDoc.save();
+
+  // Actualizar el estado de verificación del usuario
+  const user = await UserModel.findByIdAndUpdate(
+    tokenDoc.userId,
+    { emailVerified: true },
+    { new: true }
+  );
+
+  if (!user) {
+    throw new AppError(404, "El usuario asociado al token no existe");
+  }
+
+  // Si la petición proviene de un navegador web, redirigimos a login con aviso de éxito
+  if (req.method === "GET" && req.accepts(["json", "html"]) === "html") {
+    res.redirect("/login?verified=true");
+    return;
+  }
+
+  res.status(200).json({
+    message: "Correo electrónico verificado exitosamente",
+    emailVerified: true,
+  });
+};
+
+/**
+ * POST /api/auth/resend-verification
+ * Reenvía un nuevo correo de verificación invalidando cualquier token previo pendiente.
+ * Si el usuario ya está verificado, responde 200 informativo sin reenviar.
+ */
+export const resendVerification = async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) {
+    throw new AppError(401, "No autenticado");
+  }
+
+  const user = await UserModel.findById(req.user._id);
+  if (!user) {
+    throw new AppError(404, "Usuario no encontrado");
+  }
+
+  if (user.emailVerified) {
+    res.status(200).json({
+      message: "El correo ya se encuentra verificado",
+      emailVerified: true,
+    });
+    return;
+  }
+
+  // Invalidar tokens previos de verificación para este usuario
+  await TokenModel.deleteMany({
+    userId: user._id,
+    purpose: "verify-email",
+  });
+
+  // Generar nuevo token con vigencia de 24 horas
+  const { rawToken, tokenHash } = generateSecureToken();
+  await TokenModel.create({
+    tokenHash,
+    userId: user._id,
+    purpose: "verify-email",
+    expiresAt: getVerifyTokenExpiry(),
+  });
+
+  // Enviar correo de verificación
+  sendVerificationEmail(
+    { email: user.email, username: user.username },
+    rawToken
+  ).catch((err) => {
+    console.warn(`[VideoHub Auth] Error al reenviar correo de verificación: ${err?.message || err}`);
+  });
+
+  res.status(200).json({
+    message: "Correo de verificación reenviado exitosamente",
+  });
+};
+
+/**
+ * POST /api/auth/forgot-password
+ * Solicita el restablecimiento de contraseña para un correo electrónico.
+ * Responde SIEMPRE 200 con el mismo mensaje genérico para evitar la enumeración de cuentas.
+ */
+export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
+  const { email } = req.body;
+  const genericMessage =
+    "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña";
+
+  const user = await UserModel.findOne({ email });
+
+  if (user) {
+    // Invalidar cualquier token anterior de restablecimiento para este usuario
+    await TokenModel.deleteMany({
+      userId: user._id,
+      purpose: "reset-password",
+    });
+
+    // Generar nuevo token con vigencia de 1 hora
+    const { rawToken, tokenHash } = generateSecureToken();
+    await TokenModel.create({
+      tokenHash,
+      userId: user._id,
+      purpose: "reset-password",
+      expiresAt: getResetTokenExpiry(),
+    });
+
+    // Enviar correo de restablecimiento
+    sendPasswordResetEmail(
+      { email: user.email, username: user.username },
+      rawToken
+    ).catch((err) => {
+      console.warn(`[VideoHub Auth] Error al enviar correo de recuperación: ${err?.message || err}`);
+    });
+  }
+
+  res.status(200).json({ message: genericMessage });
+};
+
+/**
+ * POST /api/auth/reset-password
+ * Restablece la contraseña utilizando el token de un solo uso recibido en el correo.
+ * Valida la nueva contraseña, la cifra con bcrypt e invalida el token.
+ */
+export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+  const { token, password } = req.body;
+
+  const tokenHash = hashToken(token);
+  const tokenDoc = await TokenModel.findOne({
+    tokenHash,
+    purpose: "reset-password",
+  });
+
+  if (!tokenDoc || tokenDoc.usedAt || tokenDoc.expiresAt < new Date()) {
+    throw new AppError(400, "Token de recuperación inválido, expirado o ya utilizado");
+  }
+
+  const user = await UserModel.findById(tokenDoc.userId);
+  if (!user) {
+    throw new AppError(404, "El usuario asociado al token no existe");
+  }
+
+  // Cifrar la nueva contraseña con bcrypt
+  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+  user.passwordHash = passwordHash;
+  await user.save();
+
+  // Marcar token como consumido para evitar reutilizaciones
+  tokenDoc.usedAt = new Date();
+  await tokenDoc.save();
+
+  res.status(200).json({
+    message: "Contraseña actualizada exitosamente",
+  });
+};
+
+/**
  * Callback de Google OAuth 2.0
  * Genera el JWT del usuario autenticado y lo redirige a /profile
  */
@@ -82,6 +288,5 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
   }
 
   setSessionCookie(res, signSessionToken(user));
-
   res.redirect("/profile");
 };
