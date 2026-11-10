@@ -1,7 +1,9 @@
 import type { Request, Response } from "express";
 import { CommentModel } from "../models/Comment.model";
 import { VideoModel } from "../models/Video.model";
+import { UserModel } from "../models/User.model";
 import { AppError } from "../middleware/error.middleware";
+import { sendCommentNotificationEmail } from "../services/mail.service";
 
 // GET /api/comments?video=&author=
 // Permite listar todos los comentarios o filtrarlos por video o por autor
@@ -31,12 +33,13 @@ export const getCommentById = async (req: Request, res: Response) => {
 };
 
 // POST /api/comments
-// Valida la existencia de las entidades foráneas y guarda el snapshot del autor
+// Valida la existencia de las entidades foráneas, guarda el snapshot del autor
+// y notifica por correo al autor del video de forma asíncrona tolerante a fallos
 export const createComment = async (req: Request, res: Response) => {
   const { video, content } = req.body;
 
-  const videoExiste = await VideoModel.exists({ _id: video });
-  if (!videoExiste) {
+  const videoDoc = await VideoModel.findById(video);
+  if (!videoDoc) {
     throw AppError.invalidReference("video", "El video especificado no existe");
   }
 
@@ -50,6 +53,31 @@ export const createComment = async (req: Request, res: Response) => {
       username: author.username,
     },
   });
+
+  // Notificar por correo al autor del video si quien comenta no es el mismo autor
+  if (videoDoc.author.userId.toString() !== author._id.toString()) {
+    UserModel.findById(videoDoc.author.userId)
+      .then((videoAuthor) => {
+        if (videoAuthor && videoAuthor.email) {
+          sendCommentNotificationEmail(
+            { email: videoAuthor.email, username: videoAuthor.username },
+            author.username,
+            videoDoc.title,
+            content,
+            videoDoc._id.toString()
+          ).catch((err) => {
+            console.warn(
+              `[VideoHub Comments] Fallo al enviar notificación de comentario: ${err?.message || err}`
+            );
+          });
+        }
+      })
+      .catch((err) => {
+        console.warn(
+          `[VideoHub Comments] Error al consultar autor de video para notificación: ${err?.message || err}`
+        );
+      });
+  }
 
   res.status(201).json(comment);
 };
