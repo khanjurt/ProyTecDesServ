@@ -19,6 +19,11 @@ function esUrlHttp(valor: string): boolean {
 
 const MENSAJE_URL = "Debe ser una URL válida (http o https)";
 
+// Refactorizado: URL obligatoria http o https.
+// ahora se valida solo con esUrlHttp (que atrapa el error de new URL)
+// ahora truena con un texto que no sea URL, porque zod ejecuta el refine aunque .url() ya haya fallado.
+export const urlHttp = z.string().trim().refine(esUrlHttp, MENSAJE_URL);
+
 // permite omitir la URL o enviarla vacía
 export const urlOpcional = z
   .string()
