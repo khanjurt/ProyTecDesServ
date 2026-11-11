@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
+import { getLogger, maskEmail } from "../config/logger.js";
 
 export interface MailOptions {
   to: string;
@@ -33,6 +34,7 @@ export function getEmailFrom(): string {
 
 let transporterInstance: Transporter | null = null;
 let isEthereal = false;
+let isDisabled = false; // sin SMTP ni Ethereal: los correos no salen
 
 /**
  * Inicializa o recupera el transporte de Nodemailer.
@@ -44,6 +46,7 @@ async function getTransporter(): Promise<Transporter> {
     return transporterInstance;
   }
 
+  const log = getLogger("mail");
   const host = process.env.SMTP_HOST;
   const user = process.env.SMTP_USER;
   const pass = process.env.SMTP_PASS;
@@ -58,6 +61,7 @@ async function getTransporter(): Promise<Transporter> {
       auth: { user, pass },
     });
     isEthereal = false;
+    log.info({ host, port, secure }, "Transporte SMTP configurado");
     return transporterInstance;
   }
 
@@ -74,16 +78,18 @@ async function getTransporter(): Promise<Transporter> {
       },
     });
     isEthereal = true;
-    console.info(
-      `[VideoHub Mail] Usando transporte Ethereal de prueba. Cuenta temporal: ${testAccount.user}`
+    log.info(
+      `SMTP sin configurar: se usa una bandeja de prueba de Ethereal, cuenta temporal: ${testAccount.user}`
     );
   } catch (err) {
     // Si no hay acceso a internet para Ethereal, creamos un transporte jsonTransport/stream para no bloquear
     transporterInstance = nodemailer.createTransport({
       jsonTransport: true,
     });
-    console.warn(
-      "[VideoHub Mail] Sin conexión a SMTP ni Ethereal; los correos se registrarán internamente sin fallar."
+    isDisabled = true;
+    log.warn(
+      { err },
+      "SMTP sin configurar y Ethereal no disponible: los correos se manejaran internamente"
     );
   }
 
@@ -95,8 +101,15 @@ async function getTransporter(): Promise<Transporter> {
  * Registra advertencia si el envío falla.
  */
 export async function sendMail(options: MailOptions): Promise<boolean> {
+  const log = getLogger("mail");
+  const context = { to: maskEmail(options.to), subject: options.subject };
+  
   try {
     const transporter = await getTransporter();
+    if (isDisabled) {
+      log.warn(context, "Correo no enviado: no hay servidor de correo disponible");
+      return false;
+    }
     const info = await transporter.sendMail({
       from: getEmailFrom(),
       to: options.to,
@@ -105,19 +118,18 @@ export async function sendMail(options: MailOptions): Promise<boolean> {
       html: options.html,
     });
 
+    log.info({ ...context, messageId: info.messageId }, "Correo enviado");
+
     if (isEthereal) {
       const previewUrl = nodemailer.getTestMessageUrl(info);
       if (previewUrl) {
-        console.info(`[VideoHub Mail] Enlace de previsualización (Ethereal): ${previewUrl}`);
+        log.debug({ ...context, previewUrl }, "Vista previa del correo en Ethereal");
       }
     }
 
     return true;
-  } catch (error: any) {
-    // Si el correo falla, la petición no truena: registramos en log y continuamos
-    console.warn(
-      `[VideoHub Mail] No se pudo enviar correo a ${options.to} (${options.subject}): ${error?.message || error}`
-    );
+  } catch (err) {
+    log.warn({ ...context, err }, "No se pudo enviar el correo");
     return false;
   }
 }
