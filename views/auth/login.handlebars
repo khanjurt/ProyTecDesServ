@@ -16,6 +16,12 @@
     {{#if registered}}
       <p class="mensaje-exito" role="status">Cuenta creada. Ahora puedes iniciar sesión.</p>
     {{/if}}
+    {{#if verified}}
+      <p class="mensaje-exito" role="status">Correo verificado. Ya puedes publicar videos.</p>
+    {{/if}}
+    {{#if passwordReset}}
+      <p class="mensaje-exito" role="status">Contraseña actualizada. Inicia sesión con tu nueva contraseña.</p>
+    {{/if}}
     {{#if error}}
       <p class="mensaje-error" role="alert">{{error}}</p>
     {{/if}}
@@ -40,6 +46,8 @@
 
       <button class="boton-principal boton-ancho" type="submit">Iniciar sesión</button>
     </form>
+
+    <p class="auth-pie"><a href="/forgot-password">¿Olvidaste tu contraseña?</a></p>
 
     <p class="auth-pie">¿No tienes cuenta? <a href="/register">Crea una gratis</a></p>
   </div>
