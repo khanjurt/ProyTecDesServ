@@ -150,9 +150,8 @@ La verificación de correo y el restablecimiento de contraseñas utilizan tokens
 crypto.randomBytes(32).toString('hex')
 ```
 - **Almacenamiento:** En la base de datos se almacena únicamente el **hash SHA-256** del token, su propósito (`verify-email` o `reset-password`), el id del usuario y su fecha de expiración. El token en texto plano solo viaja en el enlace enviado por correo.
-- **Vigencia:** 24 horas para verificación de cuenta (`VERIFY_TOKEN_TTL=24h`) y 1 hora para restablecimiento de contraseña (`RESET_TOKEN_TTL=1h`), ambas configurables en el `.env`. Un valor vacío o inválido usa el valor por defecto.
 - **Un solo uso:** Al utilizarse un token se marca con `usedAt` en una sola operación atómica (`findOneAndUpdate` que exige `usedAt: null` y que no haya expirado). Si llegan dos peticiones al mismo tiempo con el mismo token, solo una lo consume; la otra recibe `400`. Al solicitar un nuevo enlace de verificación o reseteo, se invalidan los tokens previos pendientes del usuario.
-**Limpieza:** Un índice TTL sobre `expiresAt` hace que MongoDB borre solo los tokens expirados.
+- **Limpieza:** Un índice TTL sobre `expiresAt` hace que MongoDB borre solo los tokens expirados.
 
 ### Tabla de correos que envía la API
 

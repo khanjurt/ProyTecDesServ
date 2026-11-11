@@ -6,7 +6,7 @@ import { AppError } from "../middleware/error.middleware.js";
 import { signSessionToken, setSessionCookie, clearSessionCookie } from "../config/session.js";
 import {
   generateSecureToken,
-  hashToken,
+  consumeToken,
   getVerifyTokenExpiry,
   getResetTokenExpiry,
 } from "../utils/token.js";
@@ -111,25 +111,18 @@ export const verifyEmail = async (req: Request, res: Response): Promise<void> =>
     throw new AppError(400, "Token de verificación no proporcionado");
   }
 
-  const tokenHash = hashToken(token);
-  const tokenDoc = await TokenModel.findOne({
-    tokenHash,
-    purpose: "verify-email",
-  });
-
-  if (!tokenDoc || tokenDoc.usedAt || tokenDoc.expiresAt < new Date()) {
+  // Busca y marca el token como usado en una sola operación atomica
+  // dos peticiones simultaneas con el mismo token no pueden consumirlo las dos
+  const tokenDoc = await consumeToken(token, "verify-email");
+  if (!tokenDoc) {
     throw new AppError(400, "Token de verificación inválido, expirado o ya utilizado");
   }
-
-  // Marcar token como utilizado
-  tokenDoc.usedAt = new Date();
-  await tokenDoc.save();
 
   // Actualizar el estado de verificación del usuario
   const user = await UserModel.findByIdAndUpdate(
     tokenDoc.userId,
     { emailVerified: true },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!user) {
@@ -247,13 +240,9 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
 export const resetPassword = async (req: Request, res: Response): Promise<void> => {
   const { token, password } = req.body;
 
-  const tokenHash = hashToken(token);
-  const tokenDoc = await TokenModel.findOne({
-    tokenHash,
-    purpose: "reset-password",
-  });
-
-  if (!tokenDoc || tokenDoc.usedAt || tokenDoc.expiresAt < new Date()) {
+  // Si dos peticiones llegan a la vez con el mismo token, solo una cambia la contraseña..
+  const tokenDoc = await consumeToken(token, "reset-password");
+  if (!tokenDoc) {
     throw new AppError(400, "Token de recuperación inválido, expirado o ya utilizado");
   }
 
@@ -266,10 +255,6 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
   user.passwordHash = passwordHash;
   await user.save();
-
-  // Marcar token como consumido para evitar reutilizaciones
-  tokenDoc.usedAt = new Date();
-  await tokenDoc.save();
 
   res.status(200).json({
     message: "Contraseña actualizada exitosamente",
