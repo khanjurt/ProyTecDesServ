@@ -8,19 +8,26 @@ import {
   deleteVideo,
 } from "../controllers/video.controller";
 import { validate } from "../middleware/validate.middleware";
-import { requireAuth } from "../middleware/auth.middleware.js";
+import { requireAuth, requireVerifiedEmail } from "../middleware/auth.middleware.js";
 import { ignoreBodyFields, videoOwnerOrAdmin } from "../middleware/ownership.middleware.js";
 import { idParams } from "../validators/common";
 import { createVideoBody, listVideosQuery, patchVideoBody, putVideoBody } from "../validators/video.validators";
  
 const router = Router();
  
-// Consultar es publico, publicar exige que esten logueados, editar y eliminar que sean autor o admin
+// Consultar es público; publicar exige estar autenticado y con correo verificado (403 EMAIL_NOT_VERIFIED);
+// editar y eliminar exige ser el autor o administrador.
 // authorId se ignora si el cliente lo manda ya que el autor es el usuario logueado.
 router
   .route("/")
   .get(validate({ query: listVideosQuery }), getAllVideos)
-  .post(requireAuth, ignoreBodyFields("authorId"), validate({ body: createVideoBody }), createVideo);
+  .post(
+    requireAuth,
+    requireVerifiedEmail,
+    ignoreBodyFields("authorId"),
+    validate({ body: createVideoBody }),
+    createVideo
+  );
 
 router
   .route("/:id")

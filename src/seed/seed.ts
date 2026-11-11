@@ -6,6 +6,7 @@ import { CategoryModel } from "../models/Category.model";
 import { VideoModel } from "../models/Video.model";
 import { CommentModel } from "../models/Comment.model";
 import { ReactionModel } from "../models/Reaction.model";
+import { TokenModel } from "../models/Token.model";
 
 dotenv.config({ quiet: true }); 
 
@@ -32,25 +33,27 @@ async function seed(): Promise<void> {
   console.log(`Base de datos: ${mongoose.connection.name}`);
 
   // 1. Limpiar base de datos
+  await TokenModel.deleteMany({});
   await ReactionModel.deleteMany({});
   await CommentModel.deleteMany({});
   await VideoModel.deleteMany({});
   await CategoryModel.deleteMany({});
   await UserModel.deleteMany({});
  
-  //2. Usuarios: 1 admin y 5 usuarios
+  // 2. Usuarios: 1 admin, 5 usuarios verificados y 1 usuario sin verificar (para pruebas de 403)
   const hashAdmin = await bcrypt.hash(PASSWORD_ADMIN, 10);
   const hashUsuario = await bcrypt.hash(PASSWORD_USUARIOS, 10);
 
   const usuarios = await UserModel.create([
-    { username: "admin", email: "admin@videohub.com", passwordHash: hashAdmin, role: "admin", description: "Administrador de la plataforma" },
-    { username: "maria_garcia", email: "maria@videohub.com", passwordHash: hashUsuario, description: "Me encanta la tecnología y la programación" },
-    { username: "carlos_lopez", email: "carlos@videohub.com", passwordHash: hashUsuario, description: "Músico y creador de contenido" },
-    { username: "ana_torres", email: "ana@videohub.com", passwordHash: hashUsuario, description: "Chef aficionada" },
-    { username: "luis_hernandez", email: "luis@videohub.com", passwordHash: hashUsuario, description: "Gamer y entusiasta del deporte" },
-    { username: "sofia_ramirez", email: "sofia@videohub.com", passwordHash: hashUsuario, description: "Estudiante de ingeniería" },
+    { username: "admin", email: "admin@videohub.com", passwordHash: hashAdmin, role: "admin", emailVerified: true, description: "Administrador de la plataforma" },
+    { username: "maria_garcia", email: "maria@videohub.com", passwordHash: hashUsuario, emailVerified: true, description: "Me encanta la tecnología y la programación" },
+    { username: "carlos_lopez", email: "carlos@videohub.com", passwordHash: hashUsuario, emailVerified: true, description: "Músico y creador de contenido" },
+    { username: "ana_torres", email: "ana@videohub.com", passwordHash: hashUsuario, emailVerified: true, description: "Chef aficionada" },
+    { username: "luis_hernandez", email: "luis@videohub.com", passwordHash: hashUsuario, emailVerified: true, description: "Gamer y entusiasta del deporte" },
+    { username: "sofia_ramirez", email: "sofia@videohub.com", passwordHash: hashUsuario, emailVerified: true, description: "Estudiante de ingeniería" },
+    { username: "usuario_sin_verificar", email: "sin_verificar@videohub.com", passwordHash: hashUsuario, emailVerified: false, description: "Usuario de prueba con correo sin verificar" },
   ]);
-  const [admin, maria, carlos, ana, luis, sofia] = usuarios;
+  const [admin, maria, carlos, ana, luis, sofia, sinVerificar] = usuarios;
 
   // 3. Categorías
   const categorias = await CategoryModel.create([

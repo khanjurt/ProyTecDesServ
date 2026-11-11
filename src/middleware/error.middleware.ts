@@ -9,11 +9,13 @@ export interface ErrorDetail {
 export class AppError extends Error {
   status: number;
   details?: ErrorDetail[];
+  code?: string;
 
-  constructor(status: number, message: string, details?: ErrorDetail[]) {
+  constructor(status: number, message: string, details?: ErrorDetail[], code?: string) {
     super(message);
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 
   // body referencia a un recurso que no existe
@@ -31,9 +33,10 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
   let status = 500;
   let message = "Error interno del servidor";
   let details: ErrorDetail[] | undefined;
+  let code: string | undefined;
 
   if (err instanceof AppError) {
-    ({ status, message, details } = err);
+    ({ status, message, details, code } = err);
   } else if (err?.code === 11000) {
     // Duplicado en un índice único de MongoDB
     const fields = Object.keys(err.keyPattern ?? err.keyValue ?? {});
@@ -66,5 +69,11 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
     return;
   }
 
-  res.status(status).json({ error: { message, ...(details?.length ? { details } : {}) } });
+  res.status(status).json({
+    error: {
+      message,
+      ...(code ? { code } : {}),
+      ...(details?.length ? { details } : {}),
+    },
+  });
 }
