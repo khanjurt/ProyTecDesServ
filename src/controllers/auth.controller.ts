@@ -202,80 +202,87 @@ export const resendVerification = async (req: Request, res: Response): Promise<v
   });
 };
 
-/**
- * POST /api/auth/forgot-password
- * Solicita el restablecimiento de contraseña para un correo electrónico.
- * Responde SIEMPRE 200 con el mismo mensaje genérico para evitar la enumeración de cuentas.
- */
-export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
-  const { email } = req.body;
-  const genericMessage =
-    "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña";
+export const FORGOT_PASSWORD_MESSAGE =
+  "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña";
 
+/**
+ * Logica de "olvide mi contraseña" esta es compartida por el API y la vista /forgot-password.
+ * Si el correo ya existe, invalida los enlaces anteriores, crea uno nuevo y envia el correo
+ * No se devuelve nada, quien la llama responde siempre lo mismo para no revelar que correos tienen cuenta.
+ */
+export async function requestPasswordReset(email: string): Promise<void> {
   const user = await UserModel.findOne({ email });
 
-  if (user) {
-    // Invalidar cualquier token anterior de restablecimiento para este usuario
-    await TokenModel.deleteMany({
-      userId: user._id,
-      purpose: "reset-password",
-    });
-
-    // Generar nuevo token con vigencia de 1 hora
-    const { rawToken, tokenHash } = generateSecureToken();
-    await TokenModel.create({
-      tokenHash,
-      userId: user._id,
-      purpose: "reset-password",
-      expiresAt: getResetTokenExpiry(),
-    });
-
-    getLogger().info({ userId: String(user._id) }, "Enlace de restablecimiento de contraseña generado");
-
-    // Enviar correo de restablecimiento
-    sendPasswordResetEmail(
-      { email: user.email, username: user.username },
-      rawToken
-    ).catch((err) => {
-      getLogger("mail").error({ err, userId: String(user._id) }, "Error inesperado al preparar el correo de recuperación");
-    });
-  } else {
-    // Solo queda en el log: la respuesta es la misma para no revelar qué correos tienen cuenta
+  if (!user) {
+    // Solo queda registrada en el log, la respuesta es la misma para no revelar que correos tienen cuenta
     getLogger().info({ email: maskEmail(email) }, "Recuperación solicitada para un correo no registrado");
+    return;
   }
 
-  res.status(200).json({ message: genericMessage });
+  // Invalida cualquier token anterior de restablecimiento para este usuario
+  await TokenModel.deleteMany({ userId: user._id, purpose: "reset-password" });
+
+  const { rawToken, tokenHash } = generateSecureToken();
+  await TokenModel.create({
+    tokenHash,
+    userId: user._id,
+    purpose: "reset-password",
+    expiresAt: getResetTokenExpiry(),
+  });
+
+  getLogger().info({ userId: String(user._id) }, "Enlace de restablecimiento de contraseña generado");
+
+  sendPasswordResetEmail({ email: user.email, username: user.username }, rawToken).catch((err) => {
+    getLogger("mail").error({ err, userId: String(user._id) }, "Error inesperado al preparar el correo de recuperación");
+  });
+}
+
+export type PasswordResetResult = "ok" | "invalid-token" | "user-not-found";
+
+/**
+ * Logica de restablecimiento de contraseña, es la misma en el API y la vista /reset-password
+ * Consume el token una sola vez, de forma atomica (reversible en caso de error) y guarda la nueva contraseña con bcrypt
+ * La contraseña debe llegar ya validada con resetPasswordBody
+ */
+export async function applyPasswordReset(token: string, password: string): Promise<PasswordResetResult> {
+  // Si dos peticiones llegan a la vez con el mismo token, solo una cambia la contraseña
+  const tokenDoc = await consumeToken(token, "reset-password");
+  if (!tokenDoc) return "invalid-token";
+
+  const user = await UserModel.findById(tokenDoc.userId);
+  if (!user) return "user-not-found";
+
+  user.passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+  await user.save();
+
+  getLogger().info({ userId: String(user._id) }, "Contraseña restablecida");
+  return "ok";
+}
+
+/**
+ * POST /api/auth/forgot-password
+ * Responde SIEMPRE 200 con el mismo mensaje generico para evitar la enumeracion de cuentas
+ */
+export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
+  await requestPasswordReset(req.body.email);
+  res.status(200).json({ message: FORGOT_PASSWORD_MESSAGE });
 };
 
 /**
  * POST /api/auth/reset-password
- * Restablece la contraseña utilizando el token de un solo uso recibido en el correo.
- * Valida la nueva contraseña, la cifra con bcrypt e invalida el token.
+ * Restablece la contraseña utilizando el token de un solo uso recibido en el correo
  */
 export const resetPassword = async (req: Request, res: Response): Promise<void> => {
-  const { token, password } = req.body;
+  const result = await applyPasswordReset(req.body.token, req.body.password);
 
-  // Si dos peticiones llegan a la vez con el mismo token, solo una cambia la contraseña..
-  const tokenDoc = await consumeToken(token, "reset-password");
-  if (!tokenDoc) {
+  if (result === "invalid-token") {
     throw new AppError(400, "Token de recuperación inválido, expirado o ya utilizado");
   }
-
-  const user = await UserModel.findById(tokenDoc.userId);
-  if (!user) {
+  if (result === "user-not-found") {
     throw new AppError(404, "El usuario asociado al token no existe");
   }
 
-  // Cifrar la nueva contraseña con bcrypt
-  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-  user.passwordHash = passwordHash;
-  await user.save();
-
-  getLogger().info({ userId: String(user._id) }, "Contraseña restablecida");
-
-  res.status(200).json({
-    message: "Contraseña actualizada exitosamente",
-  });
+  res.status(200).json({ message: "Contraseña actualizada exitosamente" });
 };
 
 /**
