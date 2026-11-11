@@ -36,6 +36,8 @@ El proyecto es un **monorepo**: en un mismo repositorio viven la **API REST** (`
 | **rimraf** | Limpia la carpeta `dist/` antes de compilar. |
 | **Postman** | Colección de peticiones autenticadas y casos de seguridad. |
 | **Nodemailer** | Servicio de envío de correos electrónicos y plantillas transaccionales (Entrega 3). |
+| **pino** + **pino-http** | Logger único del proyecto: niveles, una línea por petición, id de petición y redacción de datos sensibles. |
+| **pino-pretty** (desarrollo) | Formato legible de los logs en la terminal. |
 
 `jsonwebtoken` se usa para la autenticación de la entrega 2. `multer` queda reservado para la subida de archivos.
 
@@ -68,6 +70,7 @@ La base de datos ya apunta al MongoDB local del siguiente paso. Solo hay que lle
 
 | Variable | Descripción | Valor por defecto |
 |---|---|---|
+| `NODE_ENV` | `development` o `production` (en producción los logs salen en JSON) | `development` |
 | `PORT` | Puerto del servidor | `3000` |
 | `MONGODB_URI` | Conexión a MongoDB | `mongodb://127.0.0.1:27017/videohub` |
 | `JWT_SECRET` | Secreto para firmar tokens | Define un valor largo y aleatorio |
@@ -75,6 +78,12 @@ La base de datos ya apunta al MongoDB local del siguiente paso. Solo hay que lle
 | `GOOGLE_CLIENT_ID` | Client ID de Google OAuth | Credencial de tu proyecto |
 | `GOOGLE_CLIENT_SECRET` | Client secret de Google OAuth | Credencial de tu proyecto |
 | `GOOGLE_CALLBACK_URL` | Callback registrado en Google | `http://localhost:3000/api/auth/google/callback` |
+| `APP_URL` | URL base para armar los enlaces de los correos (también se acepta `FRONTEND_URL`) | `http://localhost:3000` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` | Servidor SMTP para enviar correos. Vacías: bandeja de prueba de Ethereal | Vacías (puerto `587`, `SMTP_SECURE=false`) |
+| `EMAIL_FROM` | Remitente de los correos | `VideoHub <no-reply@videohub.com>` |
+| `VERIFY_TOKEN_TTL` | Vigencia del enlace de verificación (`s`, `m`, `h` o `d`) | `24h` |
+| `RESET_TOKEN_TTL` | Vigencia del enlace de recuperación de contraseña | `1h` |
+| `LOG_LEVEL` | Nivel mínimo del log (`fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`) | `debug` en desarrollo, `info` en producción |
 
 ### 3. Levantar la base de datos (MongoDB en Docker)
 
@@ -150,6 +159,7 @@ La verificación de correo y el restablecimiento de contraseñas utilizan tokens
 crypto.randomBytes(32).toString('hex')
 ```
 - **Almacenamiento:** En la base de datos se almacena únicamente el **hash SHA-256** del token, su propósito (`verify-email` o `reset-password`), el id del usuario y su fecha de expiración. El token en texto plano solo viaja en el enlace enviado por correo.
+- **Vigencia:** 24 horas para verificación de cuenta (`VERIFY_TOKEN_TTL=24h`) y 1 hora para restablecimiento de contraseña (`RESET_TOKEN_TTL=1h`), ambas configurables en el `.env` con un número y una unidad: `s`, `m`, `h` o `d` (por ejemplo `30m` o `2d`). Un valor vacío o inválido usa el valor por defecto. El texto de los correos ("expirará en 30 minutos") se arma con el mismo valor, así que siempre coincide con la vigencia real.
 - **Un solo uso:** Al utilizarse un token se marca con `usedAt` en una sola operación atómica (`findOneAndUpdate` que exige `usedAt: null` y que no haya expirado). Si llegan dos peticiones al mismo tiempo con el mismo token, solo una lo consume; la otra recibe `400`. Al solicitar un nuevo enlace de verificación o reseteo, se invalidan los tokens previos pendientes del usuario.
 - **Limpieza:** Un índice TTL sobre `expiresAt` hace que MongoDB borre solo los tokens expirados.
 
@@ -168,7 +178,7 @@ Cada correo tiene versión HTML y de texto. En el HTML, todo dato escrito por us
 Se ofrecen dos opciones sencillas sin costo:
 
 1. **Ethereal Email (Automático en Desarrollo):**
-   Si dejas vacías las variables `SMTP_HOST` y `SMTP_USER` en tu `.env` (así vienen en `.env.example`), VideoHub crea automáticamente una bandeja temporal en [Ethereal](https://ethereal.email) al arrancar. Cada vez que se envía un correo, el servidor imprime en consola la URL directa para abrirlo y ver cómo luce en tu navegador.
+   Si dejas vacías las variables `SMTP_HOST` y `SMTP_USER` en tu `.env` (así vienen en `.env.example`), VideoHub crea automáticamente una bandeja temporal en [Ethereal](https://ethereal.email) al arrancar. Cada vez que se envía un correo, el log muestra la URL directa para abrirlo en tu navegador (línea *Vista previa del correo en Ethereal*, nivel `debug`, que es el nivel de `.env.example`). Si subes `LOG_LEVEL` a `info`, esa línea ya no aparece.
 2. **Mailtrap / SMTP Personal:**
    Para usar una bandeja persistente de prueba, regístrate gratis en [Mailtrap](https://mailtrap.io/), crea un *Inboxes* de prueba y define en tu `.env`:
    ```env
@@ -316,25 +326,101 @@ Cómo maneja la sesión:
 
 Está organizada por módulo (Auth, Users, Categories, Videos, Comments, Reactions, Seguridad, Verificación, Recuperación y Correo del proyecto) e incluye las peticiones **`ERROR ·`** con los casos de cuerpo inválido, id inexistente, id mal formado, duplicado y ruta inexistente.
 
+## Logging
+
+**Librería elegida: [pino](https://getpino.io)**, con `pino-http` para el log de peticiones y `pino-pretty` para verlo legible en desarrollo. Todo vive en `src/config/logger.ts`: es el único logger del proyecto y no queda ningún `console.log` en `src/` (solo el seed lo usa, porque es un script).
+
+### Cambiar el nivel y el formato
+
+- El nivel se lee de `LOG_LEVEL`. Si no se define, es `debug` en desarrollo e `info` en producción. Un valor inválido no rompe el arranque: se usa el valor por defecto y se registra un aviso.
+- Con `NODE_ENV=production` los logs salen en **JSON, una línea por evento**. En desarrollo salen en un formato de una línea con hora, nivel, id de petición y mensaje.
+
+```bash
+LOG_LEVEL=warn npm run dev                       # solo advertencias y errores
+NODE_ENV=production LOG_LEVEL=info npm start     # JSON, como en producción
+```
+
+### Qué se registra y con qué nivel
+
+| Nivel | Cuándo se usa | Ejemplos |
+|---|---|---|
+| `fatal` | El servidor no puede seguir | Falta `JWT_SECRET`, no conecta a MongoDB, excepción no controlada |
+| `error` | Fallas del servidor (respuestas 5xx) | Error no controlado, con su stack |
+| `warn` | Algo sospechoso o recuperable | Respuestas 4xx (datos inválidos, token inválido, 401, 403 con `code: EMAIL_NOT_VERIFIED`, 404), login fallido, acceso con Google rechazado, Google sin configurar, **correo que no salió** |
+| `info` | Eventos importantes y la línea de cada petición | Arranque, conexión a la base, registro, inicio de sesión, correo enviado, correo verificado, enlace de verificación o de restablecimiento generado, contraseña restablecida, cambio de correo, comentario creado |
+| `debug` | Detalle de desarrollo | Peticiones a archivos estáticos (`/css/...`), vista previa de Ethereal, reenvío omitido porque el correo ya está verificado, comentario en video propio (sin notificación) |
+
+**Una línea por petición** con método, ruta, código de respuesta y duración en ms. En producción se ve así:
+
+```json
+{"level":"info","time":"2026-11-10T18:04:12.511Z","app":"videohub","reqId":"6f1c2c1e-6c0a-4a43-9a52-5d4b1f0f7a1b","req":{"method":"POST","url":"/api/auth/login"},"res":{"statusCode":200},"durationMs":84,"msg":"POST /api/auth/login 200 84 ms"}
+```
+
+**Id de petición.** Se toma del encabezado `X-Request-Id` si el cliente lo envía (letras, números y `._:-`, hasta 128 caracteres) o se genera con `crypto.randomUUID()`. Aparece como `reqId` en **todas** las líneas de esa petición, se regresa en el encabezado `X-Request-Id` de la respuesta y, en las respuestas de error, también en el JSON:
+
+```json
+{ "error": { "message": "La ruta solicitada no existe", "requestId": "6f1c2c1e-6c0a-4a43-9a52-5d4b1f0f7a1b" } }
+```
+
+Con ese id se encuentran en el log todas las líneas de la petición que falló. El middleware de errores registra los 5xx con el stack completo; la respuesta nunca lo incluye.
+
+### Qué nunca se registra
+
+La redacción está configurada en el logger (`redact` de pino), no depende de que nadie lo imprima:
+
+- Contraseñas (`password`, `newPassword`, `passwordHash`…), tokens de sesión, de verificación y de restablecimiento (`token`, `accessToken`…), llaves de servicios (`apiKey`, `secret`) y enlaces con token (`link`, `verifyUrl`, `resetUrl`). Si aparecen en un objeto que se registra, salen como `[REDACTADO]`.
+- El encabezado `Authorization`, las cookies y `Set-Cookie`: el log de peticiones no incluye encabezados.
+- Los valores de `token`, `code` y similares en la query de la URL: `/api/auth/verify-email?token=[REDACTADO]`.
+- La cadena de conexión de MongoDB (puede llevar usuario y contraseña). Los correos se registran enmascarados (`ma***@videohub.com`).
+
+### Uso en el código
+
+```ts
+import { getLogger, maskEmail } from "../config/logger.js";
+
+getLogger().info({ userId: user.id }, "Usuario registrado");     // dentro de una petición: incluye reqId
+getLogger("mail").warn({ to: maskEmail(user.email), err }, "No se pudo enviar el correo de verificación");
+```
+
+`getLogger()` devuelve el logger de la petición en curso, así que los servicios (por ejemplo, el de correo) no necesitan recibir `req` para que sus líneas lleven el `reqId`. `getLogger("mail")` agrega además el campo `module`.
+
+### Correos en el log
+
+Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de la petición que las disparó, aunque el correo se envíe después de responder. Así se ve en producción un correo que falló:
+
+```json
+{"level":"warn","time":"2026-11-10T18:10:03.204Z","app":"videohub","reqId":"6f1c2c1e-6c0a-4a43-9a52-5d4b1f0f7a1b","module":"mail","kind":"verify-email","to":"ma***@videohub.com","err":{"type":"Error","message":"Invalid login: 535 Authentication failed","stack":"..."},"msg":"No se pudo enviar el correo"}
+```
+
+- **Se registra:** el tipo de correo (`kind`: `verify-email`, `reset-password` o `comment-notification`), el destinatario enmascarado, el `messageId` si salió y el error si no salió. Al arrancar, qué transporte se usa (SMTP con su host y puerto, Ethereal o ninguno).
+- **No se registra:** el cuerpo del correo, los enlaces (llevan el token en claro), el token, el usuario ni la contraseña del SMTP. Además de no imprimirlos, los campos `html`, `text`, `link`, `verifyUrl`, `resetUrl`, `rawToken` y `pass` están en la lista de redacción del logger.
+- **Un correo que falla no cambia la respuesta:** queda un `warn` y la petición responde lo mismo. Si no hay SMTP ni acceso a Ethereal, cada correo queda como `warn` "Correo no enviado" en lugar de fingir que salió.
+- `forgot-password` responde igual exista o no el correo, pero el log sí distingue los casos (*Enlace de restablecimiento generado* o *Recuperación solicitada para un correo no registrado*), para poder revisar intentos sospechosos.
+
 ## Estructura del proyecto
 
 ```
 ├── src/                         # Código fuente en TypeScript
 │   ├── server.ts                # Lee el .env, conecta a MongoDB y arranca el servidor
 │   ├── app.ts                   # Configura Express: Handlebars, middlewares, rutas y errores
-│   ├── models/                  # Esquemas de Mongoose: User, Category, Video, Comment, Reaction
+│   ├── models/                  # Esquemas de Mongoose: User, Category, Video, Comment, Reaction, Token
 │   ├── validators/              # Esquemas de Zod para validar body, params y query
 │   ├── config/
+│   │   ├── logger.ts                # Logger único (pino), log de peticiones e id de petición
 │   │   ├── passport.ts              # Estrategia de Google OAuth 2.0
 │   │   └── session.ts               # Firma del JWT y cookie de sesión
 │   ├── middleware/
-│   │   ├── auth.middleware.ts       # requireAuth, allowRoles, optionalAuth y requireAuthView
+│   │   ├── auth.middleware.ts       # requireAuth, allowRoles, optionalAuth, requireAuthView y requireVerifiedEmail
 │   │   ├── ownership.middleware.ts  # Propiedad de recursos (dueño o admin) e ignoreBodyFields
 │   │   ├── validate.middleware.ts   # Middleware reutilizable de validación
 │   │   └── error.middleware.ts      # Manejo central de errores y 404 en JSON
 │   ├── controllers/             # Lógica de cada módulo de la API
 │   │   ├── view.controller.ts       # Vistas: inicio, listado y detalle de videos
 │   │   └── view-auth.controller.ts  # Vistas: login, registro, perfil y panel de admin
+│   ├── services/
+│   │   └── mail.service.ts          # Envío de correos (Nodemailer) y sus plantillas
+│   ├── utils/
+│   │   └── token.ts                 # Tokens de un solo uso: generación, hash, consumo y vigencia
 │   ├── routes/                  # Rutas de la API (/api) y de las vistas (views.routes.ts)
 │   └── seed/seed.ts             # Script de datos de prueba (npm run seed)
 ├── views/                       # Plantillas Handlebars

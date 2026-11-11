@@ -5,6 +5,7 @@ import { UserModel } from "../models/User.model";
 import { CategoryModel } from "../models/Category.model";
 import { CommentModel } from "../models/Comment.model";
 import { signSessionToken, setSessionCookie, clearSessionCookie } from "../config/session.js";
+import { getLogger, maskEmail } from "../config/logger.js";
 
 export function loginPage(req: Request, res: Response) {
   res.render("auth/login", {
@@ -28,6 +29,7 @@ export async function loginView(req: Request, res: Response) {
   const user = await UserModel.findOne({ email }).select("+passwordHash");
   const validPassword = user && user.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
   if (!user || !validPassword) {
+    getLogger().warn({ email: maskEmail(email) }, "Inicio de sesión fallido (vistas)");
     res.status(401).render("auth/login", {
       title: "Iniciar sesión",
       error: "Correo o contraseña incorrectos.",
@@ -37,13 +39,15 @@ export async function loginView(req: Request, res: Response) {
   }
 
   setSessionCookie(res, signSessionToken(user));
+  getLogger().info({ userId: String(user._id) }, "Inicio de sesión (vistas)");
   res.redirect("/profile");
 }
 
 export async function registerView(req: Request, res: Response) {
   const { username, email, password } = req.body;
   const passwordHash = await bcrypt.hash(password, 10);
-  await UserModel.create({ username, email, passwordHash });
+  const user = await UserModel.create({ username, email, passwordHash });
+  getLogger().info({ userId: String(user._id) }, "Usuario registrado (vistas)");
   res.redirect("/login?registered=1");
 }
 

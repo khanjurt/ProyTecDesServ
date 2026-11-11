@@ -14,6 +14,7 @@ import {
   sendVerificationEmail,
   sendPasswordResetEmail,
 } from "../services/mail.service.js";
+import { getLogger, maskEmail } from "../config/logger.js";
 
 const SALT_ROUNDS = 10;
 
@@ -35,6 +36,8 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     passwordHash,
   });
 
+  getLogger().info({ userId: String(user._id) }, "Usuario registrado");
+
   // Generar token de verificación de un solo uso (32 bytes aleatorios)
   const { rawToken, tokenHash } = generateSecureToken();
   await TokenModel.create({
@@ -49,7 +52,8 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     { email: user.email, username: user.username },
     rawToken
   ).catch((err) => {
-    console.warn(`[VideoHub Auth] Error al enviar correo de verificación: ${err?.message || err}`);
+    // esto solo atrapa un error inesperado al armar el correo
+    getLogger("mail").error({ err, userId: String(user._id) }, "Error inesperado al preparar el correo de verificación");
   });
 
   res.status(201).json(user);
@@ -75,6 +79,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
   const token = signSessionToken(user);
   setSessionCookie(res, token);
+  getLogger().info({ userId: String(user._id) }, "Inicio de sesión");
 
   res.status(200).json({ token, user });
 };
@@ -125,9 +130,11 @@ export const verifyEmail = async (req: Request, res: Response): Promise<void> =>
     { returnDocument: "after" }
   );
 
-  if (!user) {
+if (!user) {
     throw new AppError(404, "El usuario asociado al token no existe");
   }
+
+  getLogger().info({ userId: String(user._id) }, "Correo verificado");
 
   // Si la petición proviene de un navegador web, redirigimos a login con aviso de éxito
   if (req.method === "GET" && req.accepts(["json", "html"]) === "html") {
@@ -157,6 +164,7 @@ export const resendVerification = async (req: Request, res: Response): Promise<v
   }
 
   if (user.emailVerified) {
+    getLogger().debug({ userId: String(user._id) }, "Reenvío de verificación omitido: el correo ya está verificado");
     res.status(200).json({
       message: "El correo ya se encuentra verificado",
       emailVerified: true,
@@ -179,12 +187,14 @@ export const resendVerification = async (req: Request, res: Response): Promise<v
     expiresAt: getVerifyTokenExpiry(),
   });
 
+  getLogger().info({ userId: String(user._id) }, "Enlace de verificación reenviado");
+
   // Enviar correo de verificación
   sendVerificationEmail(
     { email: user.email, username: user.username },
     rawToken
   ).catch((err) => {
-    console.warn(`[VideoHub Auth] Error al reenviar correo de verificación: ${err?.message || err}`);
+    getLogger("mail").error({ err, userId: String(user._id) }, "Error inesperado al preparar el correo de verificación");
   });
 
   res.status(200).json({
@@ -220,13 +230,18 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
       expiresAt: getResetTokenExpiry(),
     });
 
+    getLogger().info({ userId: String(user._id) }, "Enlace de restablecimiento de contraseña generado");
+
     // Enviar correo de restablecimiento
     sendPasswordResetEmail(
       { email: user.email, username: user.username },
       rawToken
     ).catch((err) => {
-      console.warn(`[VideoHub Auth] Error al enviar correo de recuperación: ${err?.message || err}`);
+      getLogger("mail").error({ err, userId: String(user._id) }, "Error inesperado al preparar el correo de recuperación");
     });
+  } else {
+    // Solo queda en el log: la respuesta es la misma para no revelar qué correos tienen cuenta
+    getLogger().info({ email: maskEmail(email) }, "Recuperación solicitada para un correo no registrado");
   }
 
   res.status(200).json({ message: genericMessage });
@@ -256,6 +271,8 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
   user.passwordHash = passwordHash;
   await user.save();
 
+  getLogger().info({ userId: String(user._id) }, "Contraseña restablecida");
+
   res.status(200).json({
     message: "Contraseña actualizada exitosamente",
   });
@@ -273,5 +290,7 @@ export const googleCallback = async (req: Request, res: Response): Promise<void>
   }
 
   setSessionCookie(res, signSessionToken(user));
+  getLogger().info({ userId: String(user._id) }, "Inicio de sesión con Google");
+
   res.redirect("/profile");
 };

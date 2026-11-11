@@ -4,6 +4,7 @@ import { VideoModel } from "../models/Video.model";
 import { UserModel } from "../models/User.model";
 import { AppError } from "../middleware/error.middleware";
 import { sendCommentNotificationEmail } from "../services/mail.service";
+import { getLogger } from "../config/logger.js";
 
 // GET /api/comments?video=&author=
 // Permite listar todos los comentarios o filtrarlos por video o por autor
@@ -54,28 +55,31 @@ export const createComment = async (req: Request, res: Response) => {
     },
   });
 
+  getLogger().info({ commentId: String(comment._id), videoId: String(videoDoc._id) }, "Comentario creado");
+
   // Notificar por correo al autor del video si quien comenta no es el mismo autor
-  if (videoDoc.author.userId.toString() !== author._id.toString()) {
-    UserModel.findById(videoDoc.author.userId)
+  // refactorizado, ahora la respuesta no espera al correo y en caso de fallo solo queda en el log
+  const mailLog = getLogger("mail");
+  const videoAuthorId = videoDoc.author.userId.toString();
+  if (videoAuthorId === author._id.toString()) {
+    mailLog.debug({ videoId: String(videoDoc._id) }, "Sin notificación: el autor comentó su propio video");
+  } else {
+    UserModel.findById(videoAuthorId)
       .then((videoAuthor) => {
-        if (videoAuthor && videoAuthor.email) {
-          sendCommentNotificationEmail(
-            { email: videoAuthor.email, username: videoAuthor.username },
-            author.username,
-            videoDoc.title,
-            content,
-            videoDoc._id.toString()
-          ).catch((err) => {
-            console.warn(
-              `[VideoHub Comments] Fallo al enviar notificación de comentario: ${err?.message || err}`
-            );
-          });
+        if (!videoAuthor?.email) {
+          mailLog.warn({ videoId: String(videoDoc._id), videoAuthorId }, "Sin notificación: el autor del video ya no existe o no tiene correo");
+          return;
         }
+        return sendCommentNotificationEmail(
+          { email: videoAuthor.email, username: videoAuthor.username },
+          author.username,
+          videoDoc.title,
+          content,
+          videoDoc._id.toString()
+        );
       })
       .catch((err) => {
-        console.warn(
-          `[VideoHub Comments] Error al consultar autor de video para notificación: ${err?.message || err}`
-        );
+        mailLog.error({ err, videoId: String(videoDoc._id) }, "Error inesperado al preparar la notificación de comentario");
       });
   }
 

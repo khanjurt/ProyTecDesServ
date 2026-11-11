@@ -8,6 +8,7 @@ import { ReactionModel } from "../models/Reaction.model";
 import { TokenModel } from "../models/Token.model";
 import { AppError } from "../middleware/error.middleware";
 import { clearSessionCookie } from "../config/session.js";
+import { getLogger } from "../config/logger.js";
 
 const SALT_ROUNDS = 10;
 
@@ -59,6 +60,7 @@ export const updateUser = async (req: Request, res: Response) => {
   // El usuario pide uno nuevo para el correo actual con POST /api/auth/resend-verification.
   if (emailChanged) {
     await TokenModel.deleteMany({ userId: user._id, purpose: "verify-email" });
+    getLogger().info({ userId: String(user._id) }, "Correo de la cuenta cambiado: la verificación se reinició");
   }
 
   // Si cambio el username se deben actualizar las copias embebidas (tipo snapshots) en videos y comentarios

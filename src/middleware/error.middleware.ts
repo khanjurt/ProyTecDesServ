@@ -1,10 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
+import { getLogger, getRequestId, sanitizeUrl } from '../config/logger.js';
 
 export interface ErrorDetail {
   field: string;
   message: string;
 }
-
 
 export class AppError extends Error {
   status: number;
@@ -62,10 +62,19 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
     message = "El cuerpo de la petición es demasiado grande";
   }
 
-  if (status >= 500) console.error("Error no controlado:", err);
+  // Todo error queda en el log con el id de la petición.
+  const log = getLogger();
+  const context = { status, method: req.method, url: sanitizeUrl(req.originalUrl) };
+  if (status >= 500) {
+    log.error({ ...context, err }, `Error no controlado: ${err?.message ?? message}`);
+  } else {
+    log.warn({ ...context, ...(code ? { code } : {}), ...(details?.length ? { details } : {}) }, message);
+  }
+
+  const requestId = getRequestId();
 
   if (!req.originalUrl.startsWith("/api") && req.accepts(["json", "html"]) === "html") {
-    res.status(status).render("error", { title: `Error ${status}`, status, message });
+    res.status(status).render("error", { title: `Error ${status}`, status, message, requestId });
     return;
   }
 
@@ -74,6 +83,7 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
       message,
       ...(code ? { code } : {}),
       ...(details?.length ? { details } : {}),
+      ...(requestId ? { requestId } : {}),
     },
   });
 }
