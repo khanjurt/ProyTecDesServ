@@ -150,8 +150,9 @@ La verificación de correo y el restablecimiento de contraseñas utilizan tokens
 crypto.randomBytes(32).toString('hex')
 ```
 - **Almacenamiento:** En la base de datos se almacena únicamente el **hash SHA-256** del token, su propósito (`verify-email` o `reset-password`), el id del usuario y su fecha de expiración. El token en texto plano solo viaja en el enlace enviado por correo.
-- **Vigencia:** 24 horas para verificación de cuenta (`VERIFY_TOKEN_TTL=24h`) y 1 hora para restablecimiento de contraseña (`RESET_TOKEN_TTL=1h`), ambas configurables en el `.env`.
-- **Un solo uso:** Al utilizarse un token se invalida registrando `usedAt`, impidiendo cualquier reutilización. Al solicitar un nuevo enlace de verificación o reseteo, se invalidan los tokens previos pendientes del usuario.
+- **Vigencia:** 24 horas para verificación de cuenta (`VERIFY_TOKEN_TTL=24h`) y 1 hora para restablecimiento de contraseña (`RESET_TOKEN_TTL=1h`), ambas configurables en el `.env`. Un valor vacío o inválido usa el valor por defecto.
+- **Un solo uso:** Al utilizarse un token se marca con `usedAt` en una sola operación atómica (`findOneAndUpdate` que exige `usedAt: null` y que no haya expirado). Si llegan dos peticiones al mismo tiempo con el mismo token, solo una lo consume; la otra recibe `400`. Al solicitar un nuevo enlace de verificación o reseteo, se invalidan los tokens previos pendientes del usuario.
+**Limpieza:** Un índice TTL sobre `expiresAt` hace que MongoDB borre solo los tokens expirados.
 
 ### Tabla de correos que envía la API
 
@@ -159,14 +160,16 @@ crypto.randomBytes(32).toString('hex')
 |---|---|---|---|
 | **Verificación de cuenta** | `[VideoHub] Verifica tu cuenta de correo electrónico` | Registro (`POST /api/auth/register`) o reenvío (`POST /api/auth/resend-verification`) | El usuario recién registrado |
 | **Recuperación de contraseña** | `[VideoHub] Restablece tu contraseña` | Solicitud de olvido (`POST /api/auth/forgot-password`) | El usuario propietario de la cuenta |
-| **Notificación de dominio (VideoHub)** | `[VideoHub] Nuevo comentario en tu video: "<título>"` | Publicación de un nuevo comentario (`POST /api/comments`) | El autor/dueño del video comentado |
+| **Notificación de dominio (VideoHub)** | `[VideoHub] Nuevo comentario en tu video: "<título>"` | Publicación de un nuevo comentario (`POST /api/comments`) | El autor/dueño del video comentado (no se envía si el autor comenta su propio video) |
+
+Cada correo tiene versión HTML y de texto. En el HTML, todo dato escrito por usuarios (username, título del video, comentario) se escapa con `escapeHtml()`, así que nadie puede meter enlaces o etiquetas en los correos que envía VideoHub.
 
 ### Cómo configurar y ver los correos enviados
 
 Se ofrecen dos opciones sencillas sin costo:
 
 1. **Ethereal Email (Automático en Desarrollo):**
-   Si dejas vacías las variables `SMTP_HOST` y `SMTP_USER` en tu `.env`, VideoHub crea automáticamente una bandeja temporal en [Ethereal](https://ethereal.email) al arrancar. Cada vez que se envía un correo, el servidor imprime en consola la URL directa para abrirlo y ver cómo luce en tu navegador.
+   Si dejas vacías las variables `SMTP_HOST` y `SMTP_USER` en tu `.env` (así vienen en `.env.example`), VideoHub crea automáticamente una bandeja temporal en [Ethereal](https://ethereal.email) al arrancar. Cada vez que se envía un correo, el servidor imprime en consola la URL directa para abrirlo y ver cómo luce en tu navegador.
 2. **Mailtrap / SMTP Personal:**
    Para usar una bandeja persistente de prueba, regístrate gratis en [Mailtrap](https://mailtrap.io/), crea un *Inboxes* de prueba y define en tu `.env`:
    ```env
@@ -175,7 +178,7 @@ Se ofrecen dos opciones sencillas sin costo:
    SMTP_USER=tu_usuario_mailtrap
    SMTP_PASS=tu_password_mailtrap
    SMTP_SECURE=false
-   EMAIL_FROM="VideoHub" <no-reply@videohub.com>
+   EMAIL_FROM=VideoHub <no-reply@videohub.com>
    APP_URL=http://localhost:3000
    ```
 
@@ -192,6 +195,13 @@ Se ofrecen dos opciones sencillas sin costo:
   }
   ```
   Los usuarios federados mediante Google OAuth quedan automáticamente verificados si Google certifica la dirección (`verified: true`).
+- **Cambio de correo:** Si un usuario cambia su correo con `PUT` o `PATCH /api/users/:id`, `emailVerified` vuelve a `false` y los enlaces de verificación pendientes dejan de servir, porque se enviaron al correo anterior. Para verificar el nuevo correo pide otro enlace con `POST /api/auth/resend-verification`. Si envía el mismo correo que ya tenía, no cambia nada.
+
+### Usuarios que entran solo con Google (sin contraseña)
+
+**Decisión: pueden usar la recuperación de contraseña para crear una.** `POST /api/auth/forgot-password` trata igual a todas las cuentas: si el correo está registrado, envía el enlace, tenga o no contraseña. Al usarlo con `POST /api/auth/reset-password`, la cuenta queda con contraseña y desde ese momento puede entrar de las dos formas: con Google o con correo y contraseña. La vinculación con Google (`googleId`) no cambia.
+
+Es seguro porque el enlace solo llega a la bandeja del correo de la cuenta, que es el mismo que Google certificó. La respuesta sigue siendo el `200` genérico en todos los casos, así que tampoco revela si una cuenta tiene contraseña o no.
 
 ## Configurar el login con Google (paso a paso)
 
@@ -299,7 +309,13 @@ Cómo maneja la sesión:
 - La carpeta **Users** inicia sesión con el usuario recién creado (`{{newUserToken}}`) para editar su propio perfil, porque ni el admin puede editar perfiles ajenos.
 - La carpeta **08 - Seguridad** usa a María (`{{userToken}}`) y cubre: sin token y token inválido o alterado (`401`), rol sin permiso (`403`), editar y borrar un video ajeno (`403`), comentar mandando un `authorId` ajeno (el autor sale del token), el admin editando un comentario ajeno (`403`) y quitando un like ajeno (`404`). Las peticiones de `401` desactivan las cookies, porque Postman reenvía la cookie `token` del último login.
 
-Está organizada por módulo (Auth, Users, Categories, Videos, Comments, Reactions, Seguridad) e incluye las peticiones **`ERROR ·`** con los casos de cuerpo inválido, id inexistente, id mal formado, duplicado y ruta inexistente.
+- **Entrega 3** tiene una carpeta por flujo:
+  - **09 - Verificación de correo** (usuario `sin_verificar@videohub.com`): `/auth/me` con `emailVerified`, crear video sin verificar (`403 EMAIL_NOT_VERIFIED`), reenvío, reenvío sin sesión (`401`), token inválido y sin token (`400`), y reenvío con el correo ya verificado (`200` informativo).
+  - **10 - Recuperación de contraseña** (usuario `carlos@videohub.com`): solicitud (`200`), correo no registrado con el mismo mensaje (`200`), correo mal formado, token inválido y contraseña que no cumple las reglas (`400`).
+  - **11 - Correo del proyecto**: comentar un video ajeno (llega el correo al autor), comentar con HTML (el correo lo muestra escapado) y comentar su propio video (no hay correo).
+  - Los casos que necesitan el token real están en las subcarpetas **09.1** y **10.1 · Con el token del correo**: verificar o restablecer (`200`), reutilizar el mismo token (`400`), y en la recuperación, que la contraseña anterior ya no entra (`401`) y la nueva sí (`200`). Para correrlas, copia el valor de `token=` del último correo (Ethereal o Mailtrap) en la variable de colección `verifyToken` o `resetToken` y ejecuta la subcarpeta sola. Si la variable está vacía, esas peticiones se omiten, así que la colección completa sigue pasando sin ellas.
+
+Está organizada por módulo (Auth, Users, Categories, Videos, Comments, Reactions, Seguridad, Verificación, Recuperación y Correo del proyecto) e incluye las peticiones **`ERROR ·`** con los casos de cuerpo inválido, id inexistente, id mal formado, duplicado y ruta inexistente.
 
 ## Estructura del proyecto
 

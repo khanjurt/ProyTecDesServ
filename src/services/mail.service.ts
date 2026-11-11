@@ -126,12 +126,31 @@ export async function sendMail(options: MailOptions): Promise<boolean> {
    PLANTILLAS Y CORREOS DEL SISTEMA (Centralizados en este módulo)
    ========================================================================== */
 
+/**
+ * Todo dato que venga de usuarios (username, título del video, comentario) o que se use en un href pasa por aqui
+ * sin esto un username como <a href="...">Inicia sesión</a> se mostraria como un enlace real en el correo.
+ */
+export function escapeHtml(value: string): string {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// Escapa un texto de varias lineas y conserva los saltos de linea, por ejemplo, el contenido de un comentario
+function escapeMultiline(value: string): string {
+  return escapeHtml(value).replace(/\r?\n/g, "<br>");
+}
+
+// bodyContent debe armarse con valores ya escapados con escapeHtml()
 function baseHtmlTemplate(title: string, bodyContent: string): string {
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <title>${title}</title>
+  <title>${escapeHtml(title)}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f4f6f8; color: #1f2937; margin: 0; padding: 24px; }
     .container { max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 8px; border: 1px solid #e5e7eb; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.04); }
@@ -172,7 +191,9 @@ export async function sendVerificationEmail(
   const appUrl = getAppUrl();
   const verifyUrl = `${appUrl}/api/auth/verify-email?token=${rawToken}`;
   const subject = "[VideoHub] Verifica tu cuenta de correo electrónico";
-
+  const safeUsername = escapeHtml(user.username);
+  const safeUrl = escapeHtml(verifyUrl);
+  
   const text = `Hola ${user.username},
 
 Gracias por registrarte en VideoHub. Para verificar tu cuenta de correo electrónico y poder publicar videos, por favor abre el siguiente enlace en tu navegador:
@@ -187,13 +208,13 @@ El equipo de VideoHub`;
 
   const html = baseHtmlTemplate(
     "Verifica tu correo en VideoHub",
-    `<h2>¡Bienvenido a VideoHub, ${user.username}!</h2>
+    `<h2>¡Bienvenido a VideoHub, ${safeUsername}!</h2>
     <p>Gracias por unirte a nuestra comunidad. Para completar tu registro y poder subir tus propios videos, necesitamos verificar tu dirección de correo electrónico.</p>
     <p style="text-align: center;">
-      <a href="${verifyUrl}" class="btn">Verificar mi correo</a>
+      <a href="${safeUrl}" class="btn">Verificar mi correo</a>
     </p>
     <p>O si prefieres, copia y pega el siguiente enlace directo en tu navegador:</p>
-    <p class="link-alt">${verifyUrl}</p>
+    <p class="link-alt">${safeUrl}</p>
     <p><small style="color: #6b7280;">Este enlace expirará en 24 horas y solo puede usarse una vez.</small></p>`
   );
 
@@ -217,6 +238,8 @@ export async function sendPasswordResetEmail(
   const appUrl = getAppUrl();
   const resetUrl = `${appUrl}/reset-password?token=${rawToken}`;
   const subject = "[VideoHub] Restablece tu contraseña";
+  const safeUsername = escapeHtml(user.username);
+  const safeUrl = escapeHtml(resetUrl);
 
   const text = `Hola ${user.username},
 
@@ -233,13 +256,13 @@ El equipo de VideoHub`;
 
   const html = baseHtmlTemplate(
     "Restablecer contraseña en VideoHub",
-    `<h2>Hola, ${user.username}</h2>
+    `<h2>Hola, ${safeUsername}</h2>
     <p>Recibimos una solicitud para restablecer la contraseña de tu cuenta en <strong>VideoHub</strong>.</p>
     <p style="text-align: center;">
-      <a href="${resetUrl}" class="btn">Restablecer mi contraseña</a>
+      <a href="${safeUrl}" class="btn">Restablecer mi contraseña</a>
     </p>
     <p>O ingresa directamente mediante el siguiente enlace:</p>
-    <p class="link-alt">${resetUrl}</p>
+    <p class="link-alt">${safeUrl}</p>
     <p><small style="color: #ef4444;">Este enlace expira en 1 hora y solo es válido para un solo uso.</small></p>
     <p><small style="color: #6b7280;">Si no solicitaste este cambio, puedes ignorar este mensaje. Tu cuenta permanece segura.</small></p>`
   );
@@ -267,7 +290,8 @@ export async function sendCommentNotificationEmail(
   const appUrl = getAppUrl();
   const videoUrl = `${appUrl}/videos/${videoId}`;
   const subject = `[VideoHub] Nuevo comentario en tu video: "${videoTitle}"`;
-
+  const safeUrl = escapeHtml(videoUrl);
+  
   const text = `Hola ${recipient.username},
 
 El usuario @${commentAuthorUsername} ha dejado un comentario en tu video "${videoTitle}":
@@ -283,15 +307,15 @@ El equipo de VideoHub`;
 
   const html = baseHtmlTemplate(
     "Nuevo comentario en VideoHub",
-    `<h2>¡Hola, ${recipient.username}!</h2>
-    <p>El usuario <strong>@${commentAuthorUsername}</strong> acaba de comentar en tu video <em>"${videoTitle}"</em>:</p>
+    `<h2>¡Hola, ${escapeHtml(recipient.username)}!</h2>
+    <p>El usuario <strong>@${escapeHtml(commentAuthorUsername)}</strong> acaba de comentar en tu video <em>"${escapeHtml(videoTitle)}"</em>:</p>
     <blockquote style="margin: 16px 0; padding: 12px 16px; background: #f9fafb; border-left: 4px solid #f97316; font-style: italic; color: #374151;">
-      &ldquo;${commentContent}&rdquo;
+      &ldquo;${escapeMultiline(commentContent)}&rdquo;
     </blockquote>
     <p style="text-align: center;">
-      <a href="${videoUrl}" class="btn">Ver video y comentarios</a>
+      <a href="${safeUrl}" class="btn">Ver video y comentarios</a>
     </p>
-    <p class="link-alt">${videoUrl}</p>`
+    <p class="link-alt">${safeUrl}</p>`
   );
 
   return sendMail({
