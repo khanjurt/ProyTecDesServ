@@ -159,7 +159,7 @@ La verificación de correo y el restablecimiento de contraseñas utilizan tokens
 crypto.randomBytes(32).toString('hex')
 ```
 - **Almacenamiento:** En la base de datos se almacena únicamente el **hash SHA-256** del token, su propósito (`verify-email` o `reset-password`), el id del usuario y su fecha de expiración. El token en texto plano solo viaja en el enlace enviado por correo.
-- **Vigencia:** 24 horas para verificación de cuenta (`VERIFY_TOKEN_TTL=24h`) y 1 hora para restablecimiento de contraseña (`RESET_TOKEN_TTL=1h`), ambas configurables en el `.env` con un número y una unidad: `s`, `m`, `h` o `d` (por ejemplo `30m` o `2d`). Un valor vacío o inválido usa el valor por defecto. El texto de los correos ("expirará en 30 minutos") se arma con el mismo valor, así que siempre coincide con la vigencia real.
+- **Vigencia:** 24 horas para verificación de cuenta (`VERIFY_TOKEN_TTL=24h`) y 1 hora para restablecimiento de contraseña (`RESET_TOKEN_TTL=1h`), ambas configurables en el `.env` con un número y una unidad: `s`, `m`, `h` o `d` (por ejemplo `30m` o `2d`). Un valor vacío o con otro formato usa el valor por defecto; un número sin unidad se toma como milisegundos. El texto de los correos menciona la vigencia por defecto ("24 horas" y "1 hora"): si cambian estas variables, hay que actualizar ese texto en `mail.service.ts`.
 - **Un solo uso:** Al utilizarse un token se marca con `usedAt` en una sola operación atómica (`findOneAndUpdate` que exige `usedAt: null` y que no haya expirado). Si llegan dos peticiones al mismo tiempo con el mismo token, solo una lo consume; la otra recibe `400`. Al solicitar un nuevo enlace de verificación o reseteo, se invalidan los tokens previos pendientes del usuario.
 - **Limpieza:** Un índice TTL sobre `expiresAt` hace que MongoDB borre solo los tokens expirados.
 
@@ -168,8 +168,10 @@ crypto.randomBytes(32).toString('hex')
 | Correo | Asunto | Disparador | Destinatario |
 |---|---|---|---|
 | **Verificación de cuenta** | `[VideoHub] Verifica tu cuenta de correo electrónico` | Registro (`POST /api/auth/register`) o reenvío (`POST /api/auth/resend-verification`) | El usuario recién registrado |
-| **Recuperación de contraseña** | `[VideoHub] Restablece tu contraseña` | Solicitud de olvido (`POST /api/auth/forgot-password`) | El usuario propietario de la cuenta |
+| **Recuperación de contraseña** | `[VideoHub] Restablece tu contraseña` | Solicitud de olvido (`POST /api/auth/forgot-password` o el formulario de `/forgot-password`) | El usuario propietario de la cuenta |
 | **Notificación de dominio (VideoHub)** | `[VideoHub] Nuevo comentario en tu video: "<título>"` | Publicación de un nuevo comentario (`POST /api/comments`) | El autor/dueño del video comentado (no se envía si el autor comenta su propio video) |
+
+Los enlaces se arman con `APP_URL`: el de verificación apunta a `APP_URL/api/auth/verify-email?token=...` (al abrirlo en el navegador verifica la cuenta y redirige a `/login` con un aviso) y el de recuperación a la vista `APP_URL/reset-password?token=...` (ver [Recuperar la contraseña desde el navegador](#recuperar-la-contraseña-desde-el-navegador)).
 
 Cada correo tiene versión HTML y de texto. En el HTML, todo dato escrito por usuarios (username, título del video, comentario) se escapa con `escapeHtml()`, así que nadie puede meter enlaces o etiquetas en los correos que envía VideoHub.
 
@@ -205,6 +207,16 @@ Se ofrecen dos opciones sencillas sin costo:
   ```
   Los usuarios federados mediante Google OAuth quedan automáticamente verificados si Google certifica la dirección (`verified: true`).
 - **Cambio de correo:** Si un usuario cambia su correo con `PUT` o `PATCH /api/users/:id`, `emailVerified` vuelve a `false` y los enlaces de verificación pendientes dejan de servir, porque se enviaron al correo anterior. Para verificar el nuevo correo pide otro enlace con `POST /api/auth/resend-verification`. Si envía el mismo correo que ya tenía, no cambia nada.
+
+### Recuperar la contraseña desde el navegador
+
+El flujo completo también funciona desde las vistas, con la misma lógica que el API (`requestPasswordReset` y `applyPasswordReset` en `auth.controller.ts`):
+
+1. En `/login`, el enlace **¿Olvidaste tu contraseña?** lleva a `/forgot-password`. El formulario responde siempre el mismo mensaje, exista o no el correo.
+2. El correo trae el enlace `APP_URL/reset-password?token=...`. Esa vista pide la contraseña nueva dos veces y la valida con las mismas reglas que el registro (8 a 72 caracteres); los errores se muestran junto a cada campo.
+3. Al guardar, el token queda usado y la vista redirige a `/login` con el aviso *Contraseña actualizada*. Si el enlace es inválido, expiró o ya se usó, la vista lo indica y ofrece pedir uno nuevo.
+
+La página de restablecimiento responde con `Referrer-Policy: no-referrer`, para que el token de la URL no se envíe a otros sitios, y el log de peticiones oculta el token (`/reset-password?token=[REDACTADO]`).
 
 ### Usuarios que entran solo con Google (sin contraseña)
 
@@ -298,7 +310,8 @@ Leyenda: **Sí** = permitido; **Propio** = solo sobre lo que creó; **No** = den
 
 | Ruta | Acceso |
 |---|---|
-| `/`, `/videos`, `/videos/:id`, `/login`, `/register` | Públicas. Login y registro incluyen el botón **Continuar con Google**. |
+| `/`, `/videos`, `/videos/:id`, `/login`, `/register` | Públicas. Login y registro incluyen el botón **Continuar con Google**. El login muestra avisos al volver de verificar el correo o de restablecer la contraseña. |
+| `/forgot-password`, `/reset-password?token=...` | Públicas. Pedir el enlace de recuperación y elegir la contraseña nueva (ver [Recuperar la contraseña desde el navegador](#recuperar-la-contraseña-desde-el-navegador)). |
 | `/profile` | Con sesión: perfil, mis videos, formulario para subir video y notificaciones. Sin sesión redirige a `/login`. |
 | `/admin` | Solo admin: métricas y usuarios recientes. Sin sesión redirige a `/login`; un usuario normal recibe `403`. |
 
@@ -378,7 +391,7 @@ La redacción está configurada en el logger (`redact` de pino), no depende de q
 ```ts
 import { getLogger, maskEmail } from "../config/logger.js";
 
-getLogger().info({ userId: user.id }, "Usuario registrado");     // dentro de una petición: incluye reqId
+getLogger().info({ userId: String(user._id) }, "Usuario registrado");   // dentro de una petición: incluye reqId
 getLogger("mail").warn({ to: maskEmail(user.email), err }, "No se pudo enviar el correo de verificación");
 ```
 
@@ -389,11 +402,11 @@ getLogger("mail").warn({ to: maskEmail(user.email), err }, "No se pudo enviar el
 Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de la petición que las disparó, aunque el correo se envíe después de responder. Así se ve en producción un correo que falló:
 
 ```json
-{"level":"warn","time":"2026-11-10T18:10:03.204Z","app":"videohub","reqId":"6f1c2c1e-6c0a-4a43-9a52-5d4b1f0f7a1b","module":"mail","kind":"verify-email","to":"ma***@videohub.com","err":{"type":"Error","message":"Invalid login: 535 Authentication failed","stack":"..."},"msg":"No se pudo enviar el correo"}
+{"level":"warn","time":"2026-11-10T18:10:03.204Z","app":"videohub","reqId":"6f1c2c1e-6c0a-4a43-9a52-5d4b1f0f7a1b","module":"mail","to":"ma***@videohub.com","subject":"[VideoHub] Verifica tu cuenta de correo electrónico","err":{"type":"Error","message":"Invalid login: 535 Authentication failed","stack":"..."},"msg":"No se pudo enviar el correo"}
 ```
 
-- **Se registra:** el tipo de correo (`kind`: `verify-email`, `reset-password` o `comment-notification`), el destinatario enmascarado, el `messageId` si salió y el error si no salió. Al arrancar, qué transporte se usa (SMTP con su host y puerto, Ethereal o ninguno).
-- **No se registra:** el cuerpo del correo, los enlaces (llevan el token en claro), el token, el usuario ni la contraseña del SMTP. Además de no imprimirlos, los campos `html`, `text`, `link`, `verifyUrl`, `resetUrl`, `rawToken` y `pass` están en la lista de redacción del logger.
+- **Se registra:** el destinatario enmascarado, el asunto (identifica qué correo es), el `messageId` si salió y el error si no salió. Al crear el transporte, cuál se usa: SMTP (host, puerto y `secure`) o Ethereal (con el usuario de la cuenta temporal, que se crea en cada arranque y no sirve para nada más).
+- **No se registra:** el cuerpo del correo, los enlaces (llevan el token en claro), el token ni las credenciales del SMTP configurado. Además de no imprimirlos, los campos `html`, `text`, `link`, `verifyUrl`, `resetUrl`, `rawToken` y `pass` están en la lista de redacción del logger.
 - **Un correo que falla no cambia la respuesta:** queda un `warn` y la petición responde lo mismo. Si no hay SMTP ni acceso a Ethereal, cada correo queda como `warn` "Correo no enviado" en lugar de fingir que salió.
 - `forgot-password` responde igual exista o no el correo, pero el log sí distingue los casos (*Enlace de restablecimiento generado* o *Recuperación solicitada para un correo no registrado*), para poder revisar intentos sospechosos.
 
@@ -416,7 +429,7 @@ Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de
 │   │   └── error.middleware.ts      # Manejo central de errores y 404 en JSON
 │   ├── controllers/             # Lógica de cada módulo de la API
 │   │   ├── view.controller.ts       # Vistas: inicio, listado y detalle de videos
-│   │   └── view-auth.controller.ts  # Vistas: login, registro, perfil y panel de admin
+│   │   └── view-auth.controller.ts  # Vistas: login, registro, recuperar contraseña, perfil y panel de admin
 │   ├── services/
 │   │   └── mail.service.ts          # Envío de correos (Nodemailer) y sus plantillas
 │   ├── utils/
@@ -426,7 +439,7 @@ Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de
 ├── views/                       # Plantillas Handlebars
 │   ├── layouts/                 # Layout base con navegación
 │   ├── partials/                # Piezas reutilizables (barra de navegación, tarjeta de video)
-│   ├── auth/                    # Formularios de login y registro
+│   ├── auth/                    # Login, registro, recuperar y restablecer contraseña
 │   ├── user/                    # Perfil de usuario
 │   ├── admin/                   # Panel de administración
 │   ├── videos/                  # Listado y detalle de videos
