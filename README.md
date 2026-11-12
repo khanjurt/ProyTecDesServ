@@ -119,8 +119,16 @@ npm run build && npm start
 
 - Vistas: <http://localhost:3000>
 - API: <http://localhost:3000/api>
+- Swagger UI: <http://localhost:3000/docs>
+- OpenAPI JSON: <http://localhost:3000/docs/openapi.json>
 
 Si no puede conectarse a MongoDB, el servidor muestra un mensaje claro y termina el proceso.
+
+## Documentación OpenAPI (Swagger)
+
+La API REST está documentada con OpenAPI 3.0.3. Después de arrancar el servidor, abre <http://localhost:3000/docs> para explorar y probar los endpoints desde Swagger UI. La especificación en JSON está disponible en <http://localhost:3000/docs/openapi.json> y puede importarse en Postman u otras herramientas compatibles.
+
+Las rutas de negocio se publican bajo `/api`, pero en la documentación aparecen sin ese prefijo porque el servidor OpenAPI ya está configurado con `http://localhost:3000/api`. Para probar endpoints protegidos, usa el botón **Authorize** e introduce únicamente el JWT obtenido desde `POST /api/auth/login` con el formato `Bearer <token>`.
 
 ## Autenticación y sesión
 
