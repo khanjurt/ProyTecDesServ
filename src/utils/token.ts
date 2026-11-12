@@ -1,4 +1,6 @@
 import crypto from "crypto";
+import { TokenModel } from "../models/Token.model.js";
+import type { IToken, TokenPurpose } from "../models/Token.model.js";
 
 export interface GeneratedToken {
   rawToken: string;
@@ -21,6 +23,21 @@ export function generateSecureToken(): GeneratedToken {
  */
 export function hashToken(rawToken: string): string {
   return crypto.createHash("sha256").update(rawToken.trim()).digest("hex");
+}
+
+/**
+ * Utiliza el token una sola vez y evita que pueda reutilizarse
+ * Busca el token por su hash y proposito, verificando que no haya sido usado ni haya expirado
+ * Marca el token como usado en la misma operacion para evitar que dos peticiones puedan utilizarlo al mismo tiempo
+ * Si el token no existe, ya fue utilizado o expiro, devuelve null.
+ */
+export async function consumeToken(rawToken: string, purpose: TokenPurpose): Promise<IToken | null> {
+  const now = new Date();
+  return TokenModel.findOneAndUpdate(
+    { tokenHash: hashToken(rawToken), purpose, usedAt: null, expiresAt: { $gt: now } },
+    { $set: { usedAt: now } },
+    { returnDocument: "after" }
+  );
 }
 
 /**
