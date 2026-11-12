@@ -10,6 +10,9 @@ import viewRoutes from "./routes/views.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
 import { configurePassport } from "./config/passport.js";
 import { optionalAuth } from "./middleware/auth.middleware.js";
+import { httpLogger, bindRequestContext } from "./config/logger.js";
+import swaggerUi from "swagger-ui-express";
+import { swaggerSpec } from "./config/swagger.config.js";
 
 const app = express();
 
@@ -40,7 +43,11 @@ app.engine(
 app.set("view engine", "handlebars");
 app.set("views", path.join(rootDir, "views"));
 
-app.use(cors());
+// Primero va el log de peticiones, se le asigna el id (X-Request-Id) y registra una linea al terminar cada peticion
+app.use(httpLogger);
+app.use(bindRequestContext);
+
+app.use(cors({ exposedHeaders: ["X-Request-Id"] }));
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
@@ -49,6 +56,18 @@ app.use(express.static(path.join(rootDir, "public")));
 
 // optionalAuth permite que las vistas y layout reconozcan si el usuario tiene sesión activa
 app.use(optionalAuth);
+
+app.get("/docs/openapi.json", (_req, res) => {
+  res.json(swaggerSpec);
+});
+app.use(
+  "/docs",
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec, {
+    customSiteTitle: "VideoHub API",
+    swaggerOptions: { persistAuthorization: true },
+  }),
+);
 
 app.use("/api", apiRoutes);
 app.use("/", viewRoutes);

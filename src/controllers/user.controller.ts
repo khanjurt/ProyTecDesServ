@@ -5,8 +5,10 @@ import { CategoryModel } from "../models/Category.model";
 import { VideoModel } from "../models/Video.model";
 import { CommentModel } from "../models/Comment.model";
 import { ReactionModel } from "../models/Reaction.model";
+import { TokenModel } from "../models/Token.model";
 import { AppError } from "../middleware/error.middleware";
 import { clearSessionCookie } from "../config/session.js";
+import { getLogger } from "../config/logger.js";
 
 const SALT_ROUNDS = 10;
 
@@ -40,14 +42,28 @@ export const getUserVideos = async (req: Request, res: Response) => {
 };
 
 // PUT y PATCH. PUT exige username y email, PATCH solo los campos enviados
+// Si cambia el correo la verificacion se reinicia porque el nuevo correo no ha sido confirmado por nadie
 export const updateUser = async (req: Request, res: Response) => {
   const { password, ...changes } = req.body;
   if (password) changes.passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
+  const current = await UserModel.findById(req.params.id);
+  if (!current) throw new AppError(404, "Usuario no encontrado");
+
+  const emailChanged = changes.email !== undefined && changes.email !== current.email;
+  if (emailChanged) changes.emailVerified = false;
+
   const user = await UserModel.findByIdAndUpdate(req.params.id, changes, { returnDocument: "after", runValidators: true });
   if (!user) throw new AppError(404, "Usuario no encontrado");
 
-  // Si cambió el username se actualizan las copias (snapshots) embebidas en videos y comentarios
+  // Los enlaces de verificacion pendientes se enviaron al correo anterior, es decir, ya dejan de servir.
+  // El usuario pide uno nuevo para el correo actual con POST /api/auth/resend-verification.
+  if (emailChanged) {
+    await TokenModel.deleteMany({ userId: user._id, purpose: "verify-email" });
+    getLogger().info({ userId: String(user._id) }, "Correo de la cuenta cambiado: la verificación se reinició");
+  }
+
+  // Si cambio el username se deben actualizar las copias embebidas (tipo snapshots) en videos y comentarios
   if (changes.username) {
     await VideoModel.updateMany({ "author.userId": user._id }, { "author.username": user.username });
     await CommentModel.updateMany({ "author.userId": user._id }, { "author.username": user.username });

@@ -1,19 +1,21 @@
 import type { NextFunction, Request, Response } from 'express';
+import { getLogger, getRequestId, sanitizeUrl } from '../config/logger.js';
 
 export interface ErrorDetail {
   field: string;
   message: string;
 }
 
-
 export class AppError extends Error {
   status: number;
   details?: ErrorDetail[];
+  code?: string;
 
-  constructor(status: number, message: string, details?: ErrorDetail[]) {
+  constructor(status: number, message: string, details?: ErrorDetail[], code?: string) {
     super(message);
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 
   // body referencia a un recurso que no existe
@@ -31,9 +33,10 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
   let status = 500;
   let message = "Error interno del servidor";
   let details: ErrorDetail[] | undefined;
+  let code: string | undefined;
 
   if (err instanceof AppError) {
-    ({ status, message, details } = err);
+    ({ status, message, details, code } = err);
   } else if (err?.code === 11000) {
     // Duplicado en un índice único de MongoDB
     const fields = Object.keys(err.keyPattern ?? err.keyValue ?? {});
@@ -59,12 +62,28 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
     message = "El cuerpo de la petición es demasiado grande";
   }
 
-  if (status >= 500) console.error("Error no controlado:", err);
+  // Todo error queda en el log con el id de la petición.
+  const log = getLogger();
+  const context = { status, method: req.method, url: sanitizeUrl(req.originalUrl) };
+  if (status >= 500) {
+    log.error({ ...context, err }, `Error no controlado: ${err?.message ?? message}`);
+  } else {
+    log.warn({ ...context, ...(code ? { code } : {}), ...(details?.length ? { details } : {}) }, message);
+  }
+
+  const requestId = getRequestId();
 
   if (!req.originalUrl.startsWith("/api") && req.accepts(["json", "html"]) === "html") {
-    res.status(status).render("error", { title: `Error ${status}`, status, message });
+    res.status(status).render("error", { title: `Error ${status}`, status, message, requestId });
     return;
   }
 
-  res.status(status).json({ error: { message, ...(details?.length ? { details } : {}) } });
+  res.status(status).json({
+    error: {
+      message,
+      ...(code ? { code } : {}),
+      ...(details?.length ? { details } : {}),
+      ...(requestId ? { requestId } : {}),
+    },
+  });
 }

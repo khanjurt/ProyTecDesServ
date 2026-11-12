@@ -1,6 +1,7 @@
 import passport from "passport";
 import { Strategy as GoogleStrategy, Profile, VerifyCallback } from "passport-google-oauth20";
 import { UserModel } from "../models/User.model.js";
+import { getLogger, logger, maskEmail } from "./logger.js";
 
 // Las tres variables son obligatorias para el login con Google.
 // Si falta alguna, el login con Google queda deshabilitado y las rutas /api/auth/google responden 503.
@@ -19,8 +20,8 @@ function isVerifiedEmail(entry: unknown): boolean {
 
 export function configurePassport(): void {
   if (!isGoogleConfigured()) {
-    console.warn(
-      "[VideoHub] Login con Google deshabilitado: define GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_CALLBACK_URL en el .env (ver README)."
+    logger.warn(
+      "Login con Google deshabilitado: define GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_CALLBACK_URL en el .env (ver README)."
     );
     return;
   }
@@ -50,13 +51,19 @@ export function configurePassport(): void {
             user = await UserModel.findOne({ email });
             if (user) {
               user.googleId = googleId;
+              user.emailVerified = true;
               await user.save();
+              getLogger().info({ userId: String(user._id) }, "Cuenta existente vinculada con Google");
               return done(null, user);
             }
           }
 
           // Un correo SIN verificar que ya pertenece a otra cuenta no se vincula ni se duplica: se rechaza el acceso
           if (email && (await UserModel.exists({ email }))) {
+            getLogger().warn(
+              { email: maskEmail(email) },
+              "Acceso con Google rechazado: el correo no está verificado y pertenece a otra cuenta"
+            );
             return done(null, false);
           }
 
@@ -83,11 +90,13 @@ export function configurePassport(): void {
             username: candidateUsername,
             email: email || `${googleId}@google.oauth`,
             googleId,
+            emailVerified: Boolean(verifiedEntry),
             role: "user",
             description: "Usuario registrado a través de Google OAuth",
             profileImage: profile.photos?.[0]?.value || "",
           });
 
+          getLogger().info({ userId: String(newUser._id) }, "Usuario registrado con Google");
           return done(null, newUser);
         } catch (error) {
           return done(error as Error, undefined);

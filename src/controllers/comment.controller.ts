@@ -1,7 +1,10 @@
 import type { Request, Response } from "express";
 import { CommentModel } from "../models/Comment.model";
 import { VideoModel } from "../models/Video.model";
+import { UserModel } from "../models/User.model";
 import { AppError } from "../middleware/error.middleware";
+import { sendCommentNotificationEmail } from "../services/mail.service";
+import { getLogger } from "../config/logger.js";
 
 // GET /api/comments?video=&author=
 // Permite listar todos los comentarios o filtrarlos por video o por autor
@@ -31,12 +34,13 @@ export const getCommentById = async (req: Request, res: Response) => {
 };
 
 // POST /api/comments
-// Valida la existencia de las entidades foráneas y guarda el snapshot del autor
+// Valida la existencia de las entidades foráneas, guarda el snapshot del autor
+// y notifica por correo al autor del video de forma asíncrona tolerante a fallos
 export const createComment = async (req: Request, res: Response) => {
   const { video, content } = req.body;
 
-  const videoExiste = await VideoModel.exists({ _id: video });
-  if (!videoExiste) {
+  const videoDoc = await VideoModel.findById(video);
+  if (!videoDoc) {
     throw AppError.invalidReference("video", "El video especificado no existe");
   }
 
@@ -50,6 +54,34 @@ export const createComment = async (req: Request, res: Response) => {
       username: author.username,
     },
   });
+
+  getLogger().info({ commentId: String(comment._id), videoId: String(videoDoc._id) }, "Comentario creado");
+
+  // Notificar por correo al autor del video si quien comenta no es el mismo autor
+  // refactorizado, ahora la respuesta no espera al correo y en caso de fallo solo queda en el log
+  const mailLog = getLogger("mail");
+  const videoAuthorId = videoDoc.author.userId.toString();
+  if (videoAuthorId === author._id.toString()) {
+    mailLog.debug({ videoId: String(videoDoc._id) }, "Sin notificación: el autor comentó su propio video");
+  } else {
+    UserModel.findById(videoAuthorId)
+      .then((videoAuthor) => {
+        if (!videoAuthor?.email) {
+          mailLog.warn({ videoId: String(videoDoc._id), videoAuthorId }, "Sin notificación: el autor del video ya no existe o no tiene correo");
+          return;
+        }
+        return sendCommentNotificationEmail(
+          { email: videoAuthor.email, username: videoAuthor.username },
+          author.username,
+          videoDoc.title,
+          content,
+          videoDoc._id.toString()
+        );
+      })
+      .catch((err) => {
+        mailLog.error({ err, videoId: String(videoDoc._id) }, "Error inesperado al preparar la notificación de comentario");
+      });
+  }
 
   res.status(201).json(comment);
 };

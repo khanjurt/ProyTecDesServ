@@ -141,3 +141,27 @@ export function requireAuthView(req: Request, res: Response, next: NextFunction)
   }
   next();
 }
+
+/**
+ * Middleware que verifica que el usuario autenticado tenga su correo verificado.
+ * Si no está verificado, responde 403 Forbidden con code EMAIL_NOT_VERIFIED.
+ * El login sigue funcionando normalmente; la restricción solo aplica a acciones como publicar videos.
+ */
+export function requireVerifiedEmail(req: Request, _res: Response, next: NextFunction): void {
+  if (!req.user) {
+    return next(new AppError(401, "No autenticado"));
+  }
+
+  if (!req.user.emailVerified) {
+    return next(
+      new AppError(
+        403,
+        "Verifica tu correo para realizar esta acción",
+        undefined,
+        "EMAIL_NOT_VERIFIED"
+      )
+    );
+  }
+
+  return next();
+}

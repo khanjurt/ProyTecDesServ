@@ -7,6 +7,7 @@ export interface IUser extends Document {
   email: string;
   passwordHash?: string;
   googleId?: string;
+  emailVerified: boolean;
   description?: string;
   profileImage?: string;
   role: UserRole;
@@ -40,6 +41,10 @@ const UserSchema = new Schema<IUser>(
       type: String,
       unique: true,
       sparse: true,
+    },
+    emailVerified: {
+      type: Boolean,
+      default: false,
     },
     description: {
       type: String,

@@ -35,6 +35,10 @@ El proyecto es un **monorepo**: en un mismo repositorio viven la **API REST** (`
 | **tsx** | Ejecución de TypeScript en desarrollo (`npm run dev`) y del seed. |
 | **rimraf** | Limpia la carpeta `dist/` antes de compilar. |
 | **Postman** | Colección de peticiones autenticadas y casos de seguridad. |
+| **Nodemailer** | Servicio de envío de correos electrónicos y plantillas transaccionales (Entrega 3). |
+| **pino** + **pino-http** | Logger único del proyecto: niveles, una línea por petición, id de petición y redacción de datos sensibles. |
+| **pino-pretty** (desarrollo) | Formato legible de los logs en la terminal. |
+| **swagger-jsdoc** + **swagger-ui-express** | Generan la especificación OpenAPI 3 desde comentarios `@openapi` en las rutas y la sirven en `/docs`. |
 
 `jsonwebtoken` se usa para la autenticación de la entrega 2. `multer` queda reservado para la subida de archivos.
 
@@ -67,6 +71,7 @@ La base de datos ya apunta al MongoDB local del siguiente paso. Solo hay que lle
 
 | Variable | Descripción | Valor por defecto |
 |---|---|---|
+| `NODE_ENV` | `development` o `production` (en producción los logs salen en JSON) | `development` |
 | `PORT` | Puerto del servidor | `3000` |
 | `MONGODB_URI` | Conexión a MongoDB | `mongodb://127.0.0.1:27017/videohub` |
 | `JWT_SECRET` | Secreto para firmar tokens | Define un valor largo y aleatorio |
@@ -74,6 +79,12 @@ La base de datos ya apunta al MongoDB local del siguiente paso. Solo hay que lle
 | `GOOGLE_CLIENT_ID` | Client ID de Google OAuth | Credencial de tu proyecto |
 | `GOOGLE_CLIENT_SECRET` | Client secret de Google OAuth | Credencial de tu proyecto |
 | `GOOGLE_CALLBACK_URL` | Callback registrado en Google | `http://localhost:3000/api/auth/google/callback` |
+| `APP_URL` | URL base para armar los enlaces de los correos (también se acepta `FRONTEND_URL`) | `http://localhost:3000` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` | Servidor SMTP para enviar correos. Vacías: bandeja de prueba de Ethereal | Vacías (puerto `587`, `SMTP_SECURE=false`) |
+| `EMAIL_FROM` | Remitente de los correos | `VideoHub <no-reply@videohub.com>` |
+| `VERIFY_TOKEN_TTL` | Vigencia del enlace de verificación (`s`, `m`, `h` o `d`) | `24h` |
+| `RESET_TOKEN_TTL` | Vigencia del enlace de recuperación de contraseña | `1h` |
+| `LOG_LEVEL` | Nivel mínimo del log (`fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`) | `debug` en desarrollo, `info` en producción |
 
 ### 3. Levantar la base de datos (MongoDB en Docker)
 
@@ -95,10 +106,11 @@ Borra las colecciones y las llena con 6 usuarios, 6 categorías, 12 videos, 18 c
 
 Cuentas de prueba:
 
-| Rol | Correo | Contraseña |
-|---|---|---|
-| admin | `admin@videohub.com` | `Admin123!` |
-| user | `maria@videohub.com` (también `carlos`, `ana`, `luis` y `sofia` @videohub.com) | `Usuario123!` |
+| Rol | Correo | Contraseña | Estado de Correo |
+|---|---|---|---|
+| admin | `admin@videohub.com` | `Admin123!` | Verificado (`emailVerified: true`) |
+| user | `maria@videohub.com` (también `carlos`, `ana`, `luis` y `sofia` @videohub.com) | `Usuario123!` | Verificado (`emailVerified: true`) |
+| user (sin verificar) | `sin_verificar@videohub.com` | `Usuario123!` | No verificado (`emailVerified: false`, prueba 403) |
 
 ### 5. Compilar y arrancar el servidor
 
@@ -108,8 +120,30 @@ npm run build && npm start
 
 - Vistas: <http://localhost:3000>
 - API: <http://localhost:3000/api>
+- Swagger UI: <http://localhost:3000/docs>
+- OpenAPI JSON: <http://localhost:3000/docs/openapi.json>
 
 Si no puede conectarse a MongoDB, el servidor muestra un mensaje claro y termina el proceso.
+
+## Documentación OpenAPI (Swagger)
+
+La API REST está documentada con OpenAPI 3.0.3. Después de arrancar el servidor, abre <http://localhost:3000/docs> para explorar y probar los endpoints desde Swagger UI. La especificación en JSON está disponible en <http://localhost:3000/docs/openapi.json> y puede importarse en Postman u otras herramientas compatibles.
+
+Las rutas de negocio se publican bajo `/api`, pero en la documentación aparecen sin ese prefijo porque el servidor OpenAPI ya está configurado con `http://localhost:3000/api`. Para probar endpoints protegidos, usa el botón **Authorize** e introduce únicamente el JWT obtenido desde `POST /api/auth/login`. Swagger conserva la autorización al recargar la página.
+
+### Probar rutas protegidas desde `/docs`
+
+1. Abre **Auth → `POST /auth/login`**, selecciona **Try it out** y ejecuta el ejemplo con `admin@videohub.com` y `Admin123!`.
+2. Copia el campo `token` de la respuesta, sin comillas.
+3. Selecciona **Authorize**, pega el token en `bearerAuth` sin escribir `Bearer`, y confirma.
+
+El login también establece la cookie de sesión `token`; como Swagger se sirve desde el mismo servidor, el navegador puede enviarla automáticamente. Para probar Google, abre directamente `http://localhost:3000/api/auth/google`, ya que el flujo OAuth redirige fuera de Swagger UI.
+
+### Organización de la documentación
+
+- `src/config/swagger.config.ts` contiene la configuración general, esquemas, respuestas reutilizables, seguridad y parámetros comunes.
+- Cada endpoint se documenta con un comentario `@openapi` en `src/routes/*.routes.ts`.
+- `swagger-jsdoc` busca comentarios en las rutas fuente y compiladas, por lo que funciona con `npm run dev` y con `npm run build && npm start`.
 
 ## Autenticación y sesión
 
@@ -125,12 +159,93 @@ Si no puede conectarse a MongoDB, el servidor muestra un mensaje claro y termina
 
 | Endpoint | Qué hace | Respuestas |
 |---|---|---|
-| `POST /api/auth/register` | Crea un usuario con rol `user` | `201`; `409` correo o usuario repetido; `400` cuerpo inválido o si envía `role` |
-| `POST /api/auth/login` | Inicia sesión | `200` con el token; `401` "Correo o contraseña incorrectos" (no revela si el correo existe) |
-| `GET /api/auth/me` | Usuario de la sesión actual | `200`; `401` sin sesión |
+| `POST /api/auth/register` | Crea un usuario con rol `user` y envía correo de verificación | `201`; `409` correo o usuario repetido; `400` cuerpo inválido |
+| `POST /api/auth/login` | Inicia sesión (no bloquea si no está verificado) | `200` con el token; `401` "Correo o contraseña incorrectos" |
+| `GET /api/auth/me` | Usuario de la sesión actual (incluye `emailVerified`) | `200`; `401` sin sesión |
 | `POST /api/auth/logout` | Cierra la sesión (borra la cookie) | `200`; `401` sin sesión |
+| `POST /api/auth/verify-email` | Verifica la cuenta con token criptográfico | `200` verificado; `400` token inválido, expirado o ya usado |
+| `GET /api/auth/verify-email?token=` | Enlace directo para verificar cuenta desde navegador | `200` JSON o redirige a login en navegador; `400` inválido |
+| `POST /api/auth/resend-verification` | Reenvía token nuevo de verificación (invalida anteriores) | `200` reenviado (o `200` informativo si ya estaba verificado); `401` sin sesión |
+| `POST /api/auth/forgot-password` | Solicita recuperación (anti-enumeración de cuentas) | `200` genérico siempre; si existe envía correo con token de 1h |
+| `POST /api/auth/reset-password` | Actualiza la contraseña usando token de un solo uso | `200` actualizada; `400` token inválido/expirado o contraseña inválida |
 | `GET /api/auth/google` | Inicia el login con Google | Redirige a Google; `503` si faltan las credenciales en el `.env` |
 | `GET /api/auth/google/callback` | Termina el login con Google | Crea la sesión y redirige a `/profile` |
+
+## Servicio de correos y tokens de un solo uso (Entrega 3)
+
+El sistema centraliza todos los envíos en `src/services/mail.service.ts` usando **Nodemailer**. Las peticiones HTTP nunca fallan si el servidor de correo no responde (tolerancia a fallos con captura de errores y registro de advertencia).
+
+### Tokens criptográficos seguros
+
+La verificación de correo y el restablecimiento de contraseñas utilizan tokens generados con:
+```ts
+crypto.randomBytes(32).toString('hex')
+```
+- **Almacenamiento:** En la base de datos se almacena únicamente el **hash SHA-256** del token, su propósito (`verify-email` o `reset-password`), el id del usuario y su fecha de expiración. El token en texto plano solo viaja en el enlace enviado por correo.
+- **Vigencia:** 24 horas para verificación de cuenta (`VERIFY_TOKEN_TTL=24h`) y 1 hora para restablecimiento de contraseña (`RESET_TOKEN_TTL=1h`), ambas configurables en el `.env` con un número y una unidad: `s`, `m`, `h` o `d` (por ejemplo `30m` o `2d`). Un valor vacío o con otro formato usa el valor por defecto; un número sin unidad se toma como milisegundos. El texto de los correos menciona la vigencia por defecto ("24 horas" y "1 hora"): si cambian estas variables, hay que actualizar ese texto en `mail.service.ts`.
+- **Un solo uso:** Al utilizarse un token se marca con `usedAt` en una sola operación atómica (`findOneAndUpdate` que exige `usedAt: null` y que no haya expirado). Si llegan dos peticiones al mismo tiempo con el mismo token, solo una lo consume; la otra recibe `400`. Al solicitar un nuevo enlace de verificación o reseteo, se invalidan los tokens previos pendientes del usuario.
+- **Limpieza:** Un índice TTL sobre `expiresAt` hace que MongoDB borre solo los tokens expirados.
+
+### Tabla de correos que envía la API
+
+| Correo | Asunto | Disparador | Destinatario |
+|---|---|---|---|
+| **Verificación de cuenta** | `[VideoHub] Verifica tu cuenta de correo electrónico` | Registro (`POST /api/auth/register`) o reenvío (`POST /api/auth/resend-verification`) | El usuario recién registrado |
+| **Recuperación de contraseña** | `[VideoHub] Restablece tu contraseña` | Solicitud de olvido (`POST /api/auth/forgot-password` o el formulario de `/forgot-password`) | El usuario propietario de la cuenta |
+| **Notificación de dominio (VideoHub)** | `[VideoHub] Nuevo comentario en tu video: "<título>"` | Publicación de un nuevo comentario (`POST /api/comments`) | El autor/dueño del video comentado (no se envía si el autor comenta su propio video) |
+
+Los enlaces se arman con `APP_URL`: el de verificación apunta a `APP_URL/api/auth/verify-email?token=...` (al abrirlo en el navegador verifica la cuenta y redirige a `/login` con un aviso) y el de recuperación a la vista `APP_URL/reset-password?token=...` (ver [Recuperar la contraseña desde el navegador](#recuperar-la-contraseña-desde-el-navegador)).
+
+Cada correo tiene versión HTML y de texto. En el HTML, todo dato escrito por usuarios (username, título del video, comentario) se escapa con `escapeHtml()`, así que nadie puede meter enlaces o etiquetas en los correos que envía VideoHub.
+
+### Cómo configurar y ver los correos enviados
+
+Se ofrecen dos opciones sencillas sin costo:
+
+1. **Ethereal Email (Automático en Desarrollo):**
+   Si dejas vacías las variables `SMTP_HOST` y `SMTP_USER` en tu `.env` (así vienen en `.env.example`), VideoHub crea automáticamente una bandeja temporal en [Ethereal](https://ethereal.email) al arrancar. Cada vez que se envía un correo, el log muestra la URL directa para abrirlo en tu navegador (línea *Vista previa del correo en Ethereal*, nivel `debug`, que es el nivel de `.env.example`). Si subes `LOG_LEVEL` a `info`, esa línea ya no aparece.
+2. **Mailtrap / SMTP Personal:**
+   Para usar una bandeja persistente de prueba, regístrate gratis en [Mailtrap](https://mailtrap.io/), crea un *Inboxes* de prueba y define en tu `.env`:
+   ```env
+   SMTP_HOST=sandbox.smtp.mailtrap.io
+   SMTP_PORT=2525
+   SMTP_USER=tu_usuario_mailtrap
+   SMTP_PASS=tu_password_mailtrap
+   SMTP_SECURE=false
+   EMAIL_FROM=VideoHub <no-reply@videohub.com>
+   APP_URL=http://localhost:3000
+   ```
+
+### Qué puede hacer un usuario sin verificar y qué requiere verificación
+
+- **Acciones permitidas sin verificar:** Un usuario registrado que aún no ha verificado su correo puede iniciar sesión (`POST /api/auth/login`), consultar su información (`GET /api/auth/me`), navegar por el catálogo público de videos, ver reproducciones y consultar comentarios.
+- **Acción restringida (Exige verificación):** Publicar contenido audiovisual (`POST /api/videos`) está protegido mediante el middleware `requireVerifiedEmail`. Si un usuario sin verificar intenta subir un video, el API responde `403 Forbidden` con el siguiente código distinguible:
+  ```json
+  {
+    "error": {
+      "message": "Verifica tu correo para realizar esta acción",
+      "code": "EMAIL_NOT_VERIFIED"
+    }
+  }
+  ```
+  Los usuarios federados mediante Google OAuth quedan automáticamente verificados si Google certifica la dirección (`verified: true`).
+- **Cambio de correo:** Si un usuario cambia su correo con `PUT` o `PATCH /api/users/:id`, `emailVerified` vuelve a `false` y los enlaces de verificación pendientes dejan de servir, porque se enviaron al correo anterior. Para verificar el nuevo correo pide otro enlace con `POST /api/auth/resend-verification`. Si envía el mismo correo que ya tenía, no cambia nada.
+
+### Recuperar la contraseña desde el navegador
+
+El flujo completo también funciona desde las vistas, con la misma lógica que el API (`requestPasswordReset` y `applyPasswordReset` en `auth.controller.ts`):
+
+1. En `/login`, el enlace **¿Olvidaste tu contraseña?** lleva a `/forgot-password`. El formulario responde siempre el mismo mensaje, exista o no el correo.
+2. El correo trae el enlace `APP_URL/reset-password?token=...`. Esa vista pide la contraseña nueva dos veces y la valida con las mismas reglas que el registro (8 a 72 caracteres); los errores se muestran junto a cada campo.
+3. Al guardar, el token queda usado y la vista redirige a `/login` con el aviso *Contraseña actualizada*. Si el enlace es inválido, expiró o ya se usó, la vista lo indica y ofrece pedir uno nuevo.
+
+La página de restablecimiento responde con `Referrer-Policy: no-referrer`, para que el token de la URL no se envíe a otros sitios, y el log de peticiones oculta el token (`/reset-password?token=[REDACTADO]`).
+
+### Usuarios que entran solo con Google (sin contraseña)
+
+**Decisión: pueden usar la recuperación de contraseña para crear una.** `POST /api/auth/forgot-password` trata igual a todas las cuentas: si el correo está registrado, envía el enlace, tenga o no contraseña. Al usarlo con `POST /api/auth/reset-password`, la cuenta queda con contraseña y desde ese momento puede entrar de las dos formas: con Google o con correo y contraseña. La vinculación con Google (`googleId`) no cambia.
+
+Es seguro porque el enlace solo llega a la bandeja del correo de la cuenta, que es el mismo que Google certificó. La respuesta sigue siendo el `200` genérico en todos los casos, así que tampoco revela si una cuenta tiene contraseña o no.
 
 ## Configurar el login con Google (paso a paso)
 
@@ -218,7 +333,8 @@ Leyenda: **Sí** = permitido; **Propio** = solo sobre lo que creó; **No** = den
 
 | Ruta | Acceso |
 |---|---|
-| `/`, `/videos`, `/videos/:id`, `/login`, `/register` | Públicas. Login y registro incluyen el botón **Continuar con Google**. |
+| `/`, `/videos`, `/videos/:id`, `/login`, `/register` | Públicas. Login y registro incluyen el botón **Continuar con Google**. El login muestra avisos al volver de verificar el correo o de restablecer la contraseña. |
+| `/forgot-password`, `/reset-password?token=...` | Públicas. Pedir el enlace de recuperación y elegir la contraseña nueva (ver [Recuperar la contraseña desde el navegador](#recuperar-la-contraseña-desde-el-navegador)). |
 | `/profile` | Con sesión: perfil, mis videos, formulario para subir video y notificaciones. Sin sesión redirige a `/login`. |
 | `/admin` | Solo admin: métricas y usuarios recientes. Sin sesión redirige a `/login`; un usuario normal recibe `403`. |
 
@@ -238,7 +354,84 @@ Cómo maneja la sesión:
 - La carpeta **Users** inicia sesión con el usuario recién creado (`{{newUserToken}}`) para editar su propio perfil, porque ni el admin puede editar perfiles ajenos.
 - La carpeta **08 - Seguridad** usa a María (`{{userToken}}`) y cubre: sin token y token inválido o alterado (`401`), rol sin permiso (`403`), editar y borrar un video ajeno (`403`), comentar mandando un `authorId` ajeno (el autor sale del token), el admin editando un comentario ajeno (`403`) y quitando un like ajeno (`404`). Las peticiones de `401` desactivan las cookies, porque Postman reenvía la cookie `token` del último login.
 
-Está organizada por módulo (Auth, Users, Categories, Videos, Comments, Reactions, Seguridad) e incluye las peticiones **`ERROR ·`** con los casos de cuerpo inválido, id inexistente, id mal formado, duplicado y ruta inexistente.
+- **Entrega 3** tiene una carpeta por flujo:
+  - **09 - Verificación de correo** (usuario `sin_verificar@videohub.com`): `/auth/me` con `emailVerified`, crear video sin verificar (`403 EMAIL_NOT_VERIFIED`), reenvío, reenvío sin sesión (`401`), token inválido y sin token (`400`), y reenvío con el correo ya verificado (`200` informativo).
+  - **10 - Recuperación de contraseña** (usuario `carlos@videohub.com`): solicitud (`200`), correo no registrado con el mismo mensaje (`200`), correo mal formado, token inválido y contraseña que no cumple las reglas (`400`).
+  - **11 - Correo del proyecto**: comentar un video ajeno (llega el correo al autor), comentar con HTML (el correo lo muestra escapado) y comentar su propio video (no hay correo).
+  - Los casos que necesitan el token real están en las subcarpetas **09.1** y **10.1 · Con el token del correo**: verificar o restablecer (`200`), reutilizar el mismo token (`400`), y en la recuperación, que la contraseña anterior ya no entra (`401`) y la nueva sí (`200`). Para correrlas, copia el valor de `token=` del último correo (Ethereal o Mailtrap) en la variable de colección `verifyToken` o `resetToken` y ejecuta la subcarpeta sola. Si la variable está vacía, esas peticiones se omiten, así que la colección completa sigue pasando sin ellas.
+
+Está organizada por módulo (Auth, Users, Categories, Videos, Comments, Reactions, Seguridad, Verificación, Recuperación y Correo del proyecto) e incluye las peticiones **`ERROR ·`** con los casos de cuerpo inválido, id inexistente, id mal formado, duplicado y ruta inexistente.
+
+## Logging
+
+**Librería elegida: [pino](https://getpino.io)**, con `pino-http` para el log de peticiones y `pino-pretty` para verlo legible en desarrollo. Todo vive en `src/config/logger.ts`: es el único logger del proyecto y no queda ningún `console.log` en `src/` (solo el seed lo usa, porque es un script).
+
+### Cambiar el nivel y el formato
+
+- El nivel se lee de `LOG_LEVEL`. Si no se define, es `debug` en desarrollo e `info` en producción. Un valor inválido no rompe el arranque: se usa el valor por defecto y se registra un aviso.
+- Con `NODE_ENV=production` los logs salen en **JSON, una línea por evento**. En desarrollo salen en un formato de una línea con hora, nivel, id de petición y mensaje.
+
+```bash
+LOG_LEVEL=warn npm run dev                       # solo advertencias y errores
+NODE_ENV=production LOG_LEVEL=info npm start     # JSON, como en producción
+```
+
+### Qué se registra y con qué nivel
+
+| Nivel | Cuándo se usa | Ejemplos |
+|---|---|---|
+| `fatal` | El servidor no puede seguir | Falta `JWT_SECRET`, no conecta a MongoDB, excepción no controlada |
+| `error` | Fallas del servidor (respuestas 5xx) | Error no controlado, con su stack |
+| `warn` | Algo sospechoso o recuperable | Respuestas 4xx (datos inválidos, token inválido, 401, 403 con `code: EMAIL_NOT_VERIFIED`, 404), login fallido, acceso con Google rechazado, Google sin configurar, **correo que no salió** |
+| `info` | Eventos importantes y la línea de cada petición | Arranque, conexión a la base, registro, inicio de sesión, correo enviado, correo verificado, enlace de verificación o de restablecimiento generado, contraseña restablecida, cambio de correo, comentario creado |
+| `debug` | Detalle de desarrollo | Peticiones a archivos estáticos (`/css/...`), vista previa de Ethereal, reenvío omitido porque el correo ya está verificado, comentario en video propio (sin notificación) |
+
+**Una línea por petición** con método, ruta, código de respuesta y duración en ms. En producción se ve así:
+
+```json
+{"level":"info","time":"2026-11-10T18:04:12.511Z","app":"videohub","reqId":"6f1c2c1e-6c0a-4a43-9a52-5d4b1f0f7a1b","req":{"method":"POST","url":"/api/auth/login"},"res":{"statusCode":200},"durationMs":84,"msg":"POST /api/auth/login 200 84 ms"}
+```
+
+**Id de petición.** Se toma del encabezado `X-Request-Id` si el cliente lo envía (letras, números y `._:-`, hasta 128 caracteres) o se genera con `crypto.randomUUID()`. Aparece como `reqId` en **todas** las líneas de esa petición, se regresa en el encabezado `X-Request-Id` de la respuesta y, en las respuestas de error, también en el JSON:
+
+```json
+{ "error": { "message": "La ruta solicitada no existe", "requestId": "6f1c2c1e-6c0a-4a43-9a52-5d4b1f0f7a1b" } }
+```
+
+Con ese id se encuentran en el log todas las líneas de la petición que falló. El middleware de errores registra los 5xx con el stack completo; la respuesta nunca lo incluye.
+
+### Qué nunca se registra
+
+La redacción está configurada en el logger (`redact` de pino), no depende de que nadie lo imprima:
+
+- Contraseñas (`password`, `newPassword`, `passwordHash`…), tokens de sesión, de verificación y de restablecimiento (`token`, `accessToken`…), llaves de servicios (`apiKey`, `secret`) y enlaces con token (`link`, `verifyUrl`, `resetUrl`). Si aparecen en un objeto que se registra, salen como `[REDACTADO]`.
+- El encabezado `Authorization`, las cookies y `Set-Cookie`: el log de peticiones no incluye encabezados.
+- Los valores de `token`, `code` y similares en la query de la URL: `/api/auth/verify-email?token=[REDACTADO]`.
+- La cadena de conexión de MongoDB (puede llevar usuario y contraseña). Los correos se registran enmascarados (`ma***@videohub.com`).
+
+### Uso en el código
+
+```ts
+import { getLogger, maskEmail } from "../config/logger.js";
+
+getLogger().info({ userId: String(user._id) }, "Usuario registrado");   // dentro de una petición: incluye reqId
+getLogger("mail").warn({ to: maskEmail(user.email), err }, "No se pudo enviar el correo de verificación");
+```
+
+`getLogger()` devuelve el logger de la petición en curso, así que los servicios (por ejemplo, el de correo) no necesitan recibir `req` para que sus líneas lleven el `reqId`. `getLogger("mail")` agrega además el campo `module`.
+
+### Correos en el log
+
+Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de la petición que las disparó, aunque el correo se envíe después de responder. Así se ve en producción un correo que falló:
+
+```json
+{"level":"warn","time":"2026-11-10T18:10:03.204Z","app":"videohub","reqId":"6f1c2c1e-6c0a-4a43-9a52-5d4b1f0f7a1b","module":"mail","to":"ma***@videohub.com","subject":"[VideoHub] Verifica tu cuenta de correo electrónico","err":{"type":"Error","message":"Invalid login: 535 Authentication failed","stack":"..."},"msg":"No se pudo enviar el correo"}
+```
+
+- **Se registra:** el destinatario enmascarado, el asunto (identifica qué correo es), el `messageId` si salió y el error si no salió. Al crear el transporte, cuál se usa: SMTP (host, puerto y `secure`) o Ethereal (con el usuario de la cuenta temporal, que se crea en cada arranque y no sirve para nada más).
+- **No se registra:** el cuerpo del correo, los enlaces (llevan el token en claro), el token ni las credenciales del SMTP configurado. Además de no imprimirlos, los campos `html`, `text`, `link`, `verifyUrl`, `resetUrl`, `rawToken` y `pass` están en la lista de redacción del logger.
+- **Un correo que falla no cambia la respuesta:** queda un `warn` y la petición responde lo mismo. Si no hay SMTP ni acceso a Ethereal, cada correo queda como `warn` "Correo no enviado" en lugar de fingir que salió.
+- `forgot-password` responde igual exista o no el correo, pero el log sí distingue los casos (*Enlace de restablecimiento generado* o *Recuperación solicitada para un correo no registrado*), para poder revisar intentos sospechosos.
 
 ## Estructura del proyecto
 
@@ -246,25 +439,30 @@ Está organizada por módulo (Auth, Users, Categories, Videos, Comments, Reactio
 ├── src/                         # Código fuente en TypeScript
 │   ├── server.ts                # Lee el .env, conecta a MongoDB y arranca el servidor
 │   ├── app.ts                   # Configura Express: Handlebars, middlewares, rutas y errores
-│   ├── models/                  # Esquemas de Mongoose: User, Category, Video, Comment, Reaction
+│   ├── models/                  # Esquemas de Mongoose: User, Category, Video, Comment, Reaction, Token
 │   ├── validators/              # Esquemas de Zod para validar body, params y query
 │   ├── config/
+│   │   ├── logger.ts                # Logger único (pino), log de peticiones e id de petición
 │   │   ├── passport.ts              # Estrategia de Google OAuth 2.0
 │   │   └── session.ts               # Firma del JWT y cookie de sesión
 │   ├── middleware/
-│   │   ├── auth.middleware.ts       # requireAuth, allowRoles, optionalAuth y requireAuthView
+│   │   ├── auth.middleware.ts       # requireAuth, allowRoles, optionalAuth, requireAuthView y requireVerifiedEmail
 │   │   ├── ownership.middleware.ts  # Propiedad de recursos (dueño o admin) e ignoreBodyFields
 │   │   ├── validate.middleware.ts   # Middleware reutilizable de validación
 │   │   └── error.middleware.ts      # Manejo central de errores y 404 en JSON
 │   ├── controllers/             # Lógica de cada módulo de la API
 │   │   ├── view.controller.ts       # Vistas: inicio, listado y detalle de videos
-│   │   └── view-auth.controller.ts  # Vistas: login, registro, perfil y panel de admin
+│   │   └── view-auth.controller.ts  # Vistas: login, registro, recuperar contraseña, perfil y panel de admin
+│   ├── services/
+│   │   └── mail.service.ts          # Envío de correos (Nodemailer) y sus plantillas
+│   ├── utils/
+│   │   └── token.ts                 # Tokens de un solo uso: generación, hash, consumo y vigencia
 │   ├── routes/                  # Rutas de la API (/api) y de las vistas (views.routes.ts)
 │   └── seed/seed.ts             # Script de datos de prueba (npm run seed)
 ├── views/                       # Plantillas Handlebars
 │   ├── layouts/                 # Layout base con navegación
 │   ├── partials/                # Piezas reutilizables (barra de navegación, tarjeta de video)
-│   ├── auth/                    # Formularios de login y registro
+│   ├── auth/                    # Login, registro, recuperar y restablecer contraseña
 │   ├── user/                    # Perfil de usuario
 │   ├── admin/                   # Panel de administración
 │   ├── videos/                  # Listado y detalle de videos
