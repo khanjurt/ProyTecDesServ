@@ -32,6 +32,12 @@ router
    *     summary: Crear una categoría
    *     description: Solo disponible para administradores.
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/CategoryInput'
    *     responses:
    *       201: { description: Categoría creada }
    *       400: { $ref: '#/components/responses/BadRequest' }
@@ -62,6 +68,12 @@ router
    *     tags: [Categories]
    *     summary: Reemplazar una categoría
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/CategoryInput'
    *     responses:
    *       200: { description: Categoría actualizada }
    *       400: { $ref: '#/components/responses/BadRequest' }
@@ -71,6 +83,12 @@ router
    *     tags: [Categories]
    *     summary: Actualizar una categoría
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/CategoryPatch'
    *     responses:
    *       200: { description: Categoría actualizada }
    *       400: { $ref: '#/components/responses/BadRequest' }

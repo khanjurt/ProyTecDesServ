@@ -56,6 +56,12 @@ router
    *     summary: Publicar un video
    *     description: Requiere sesión y correo verificado. El autor se toma de la sesión.
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/VideoInput'
    *     responses:
    *       201: { description: Video creado }
    *       400: { $ref: '#/components/responses/BadRequest' }
@@ -92,6 +98,12 @@ router
    *     tags: [Videos]
    *     summary: Reemplazar un video propio
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/VideoInput'
    *     responses:
    *       200: { description: Video actualizado }
    *       400: { $ref: '#/components/responses/BadRequest' }
@@ -102,6 +114,12 @@ router
    *     tags: [Videos]
    *     summary: Actualizar parcialmente un video propio
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/VideoPatch'
    *     responses:
    *       200: { description: Video actualizado }
    *       400: { $ref: '#/components/responses/BadRequest' }

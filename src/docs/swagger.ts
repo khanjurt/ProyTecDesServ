@@ -63,6 +63,119 @@ export const swaggerSpec = swaggerJSDoc({
           },
           required: ["error"],
         },
+        CategoryInput: {
+          type: "object",
+          required: ["name"],
+          additionalProperties: false,
+          properties: {
+            name: { type: "string", minLength: 1, maxLength: 50, example: "Tecnología" },
+            description: { type: "string", maxLength: 300, example: "Programación y gadgets" },
+          },
+        },
+        CategoryPatch: {
+          type: "object",
+          minProperties: 1,
+          additionalProperties: false,
+          properties: {
+            name: { type: "string", minLength: 1, maxLength: 50, example: "Tecnología" },
+            description: { type: "string", maxLength: 300, example: "Programación y gadgets" },
+          },
+        },
+        UserInput: {
+          type: "object",
+          required: ["username", "email", "password"],
+          additionalProperties: false,
+          properties: {
+            username: { type: "string", minLength: 3, maxLength: 30, example: "nuevo_usuario" },
+            email: { type: "string", format: "email", example: "nuevo@example.com" },
+            password: { type: "string", minLength: 8, maxLength: 72, example: "Password123!" },
+            description: { type: "string", maxLength: 300, example: "Creador de contenido" },
+            profileImage: { type: "string", format: "uri", example: "https://example.com/avatar.jpg" },
+            role: { type: "string", enum: ["user", "admin"], example: "user" },
+          },
+        },
+        UserPut: {
+          type: "object",
+          required: ["username", "email"],
+          additionalProperties: false,
+          properties: {
+            username: { type: "string", minLength: 3, maxLength: 30, example: "usuario_actualizado" },
+            email: { type: "string", format: "email", example: "usuario@example.com" },
+            password: { type: "string", minLength: 8, maxLength: 72, example: "NuevaPassword123!" },
+            description: { type: "string", maxLength: 300, example: "Descripción actualizada" },
+            profileImage: { type: "string", format: "uri", example: "https://example.com/avatar.jpg" },
+          },
+        },
+        UserPatch: {
+          type: "object",
+          minProperties: 1,
+          additionalProperties: false,
+          properties: {
+            username: { type: "string", minLength: 3, maxLength: 30, example: "usuario_actualizado" },
+            email: { type: "string", format: "email", example: "usuario@example.com" },
+            password: { type: "string", minLength: 8, maxLength: 72, example: "NuevaPassword123!" },
+            description: { type: "string", maxLength: 300, example: "Descripción actualizada" },
+            profileImage: { type: "string", format: "uri", example: "https://example.com/avatar.jpg" },
+          },
+        },
+        RoleInput: {
+          type: "object",
+          required: ["role"],
+          additionalProperties: false,
+          properties: {
+            role: { type: "string", enum: ["user", "admin"], example: "user" },
+          },
+        },
+        VideoInput: {
+          type: "object",
+          required: ["title", "videoUrl", "categoryId"],
+          additionalProperties: false,
+          properties: {
+            title: { type: "string", minLength: 1, maxLength: 150, example: "Introducción a Node.js" },
+            description: { type: "string", maxLength: 2000, example: "Primeros pasos con Express." },
+            videoUrl: { type: "string", format: "uri", example: "https://example.com/video.mp4" },
+            thumbnailUrl: { type: "string", format: "uri", example: "https://example.com/thumbnail.jpg" },
+            categoryId: { type: "string", example: "64b7f0c2a1b2c3d4e5f60718" },
+          },
+        },
+        VideoPatch: {
+          type: "object",
+          minProperties: 1,
+          additionalProperties: false,
+          properties: {
+            title: { type: "string", minLength: 1, maxLength: 150, example: "Título actualizado" },
+            description: { type: "string", maxLength: 2000, example: "Descripción actualizada." },
+            videoUrl: { type: "string", format: "uri", example: "https://example.com/video-updated.mp4" },
+            thumbnailUrl: { type: "string", format: "uri", example: "https://example.com/thumbnail-updated.jpg" },
+            categoryId: { type: "string", example: "64b7f0c2a1b2c3d4e5f60718" },
+          },
+        },
+        CommentInput: {
+          type: "object",
+          required: ["video", "content"],
+          additionalProperties: false,
+          properties: {
+            video: { type: "string", example: "64b7f0c2a1b2c3d4e5f60720" },
+            content: { type: "string", minLength: 1, maxLength: 1000, example: "Excelente video." },
+          },
+        },
+        CommentUpdate: {
+          type: "object",
+          required: ["content"],
+          additionalProperties: false,
+          properties: {
+            content: { type: "string", minLength: 1, maxLength: 1000, example: "Comentario actualizado." },
+          },
+        },
+        ReactionInput: {
+          type: "object",
+          required: ["video"],
+          additionalProperties: false,
+          properties: {
+            video: { type: "string", example: "64b7f0c2a1b2c3d4e5f60720" },
+            type: { type: "string", enum: ["like"], default: "like", example: "like" },
+          },
+        },
         User: {
           type: "object",
           properties: {

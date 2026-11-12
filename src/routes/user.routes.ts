@@ -43,6 +43,12 @@ router
    *     tags: [Users]
    *     summary: Crear usuario como administrador
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/UserInput'
    *     responses:
    *       201: { description: Usuario creado }
    *       400: { $ref: '#/components/responses/BadRequest' }
@@ -77,6 +83,12 @@ router.get("/:id/videos", validate({ params: idParams }), getUserVideos);
  *     tags: [Users]
  *     summary: Cambiar el rol de un usuario
  *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/RoleInput'
  *     parameters:
  *       - in: path
  *         name: id
@@ -117,6 +129,12 @@ router
    *     tags: [Users]
    *     summary: Reemplazar el perfil propio
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/UserPut'
    *     responses:
    *       200: { description: Perfil actualizado }
    *       400: { $ref: '#/components/responses/BadRequest' }
@@ -126,6 +144,12 @@ router
    *     tags: [Users]
    *     summary: Actualizar parcialmente el perfil propio
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/UserPatch'
    *     responses:
    *       200: { description: Perfil actualizado }
    *       400: { $ref: '#/components/responses/BadRequest' }

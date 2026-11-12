@@ -41,6 +41,12 @@ router
    *     tags: [Reactions]
    *     summary: Dar like a un video
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/ReactionInput'
    *     responses:
    *       201: { description: Reacción creada }
    *       400: { $ref: '#/components/responses/BadRequest' }

@@ -45,6 +45,12 @@ router
    *     summary: Crear un comentario
    *     description: Requiere sesión. El autor se toma de la sesión.
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/CommentInput'
    *     responses:
    *       201: { description: Comentario creado }
    *       400: { $ref: '#/components/responses/BadRequest' }
@@ -74,6 +80,12 @@ router
    *     tags: [Comments]
    *     summary: Reemplazar un comentario propio
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/CommentUpdate'
    *     responses:
    *       200: { description: Comentario actualizado }
    *       400: { $ref: '#/components/responses/BadRequest' }
@@ -84,6 +96,12 @@ router
    *     tags: [Comments]
    *     summary: Actualizar un comentario propio
    *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/CommentUpdate'
    *     responses:
    *       200: { description: Comentario actualizado }
    *       400: { $ref: '#/components/responses/BadRequest' }
