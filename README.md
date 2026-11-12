@@ -120,30 +120,9 @@ npm run build && npm start
 
 - Vistas: <http://localhost:3000>
 - API: <http://localhost:3000/api>
-- Swagger UI: <http://localhost:3000/docs>
-- OpenAPI JSON: <http://localhost:3000/docs/openapi.json>
+- Documentación interactiva del API (Swagger): <http://localhost:3000/docs>
 
 Si no puede conectarse a MongoDB, el servidor muestra un mensaje claro y termina el proceso.
-
-## Documentación OpenAPI (Swagger)
-
-La API REST está documentada con OpenAPI 3.0.3. Después de arrancar el servidor, abre <http://localhost:3000/docs> para explorar y probar los endpoints desde Swagger UI. La especificación en JSON está disponible en <http://localhost:3000/docs/openapi.json> y puede importarse en Postman u otras herramientas compatibles.
-
-Las rutas de negocio se publican bajo `/api`, pero en la documentación aparecen sin ese prefijo porque el servidor OpenAPI ya está configurado con `http://localhost:3000/api`. Para probar endpoints protegidos, usa el botón **Authorize** e introduce únicamente el JWT obtenido desde `POST /api/auth/login`. Swagger conserva la autorización al recargar la página.
-
-### Probar rutas protegidas desde `/docs`
-
-1. Abre **Auth → `POST /auth/login`**, selecciona **Try it out** y ejecuta el ejemplo con `admin@videohub.com` y `Admin123!`.
-2. Copia el campo `token` de la respuesta, sin comillas.
-3. Selecciona **Authorize**, pega el token en `bearerAuth` sin escribir `Bearer`, y confirma.
-
-El login también establece la cookie de sesión `token`; como Swagger se sirve desde el mismo servidor, el navegador puede enviarla automáticamente. Para probar Google, abre directamente `http://localhost:3000/api/auth/google`, ya que el flujo OAuth redirige fuera de Swagger UI.
-
-### Organización de la documentación
-
-- `src/config/swagger.config.ts` contiene la configuración general, esquemas, respuestas reutilizables, seguridad y parámetros comunes.
-- Cada endpoint se documenta con un comentario `@openapi` en `src/routes/*.routes.ts`.
-- `swagger-jsdoc` busca comentarios en las rutas fuente y compiladas, por lo que funciona con `npm run dev` y con `npm run build && npm start`.
 
 ## Autenticación y sesión
 
@@ -304,7 +283,7 @@ Leyenda: **Sí** = permitido; **Propio** = solo sobre lo que creó; **No** = den
 | Endpoint | Quién puede | Si no cumple |
 |---|---|---|
 | `GET /api/videos`, `GET /api/videos/:id` | Público | — |
-| `POST /api/videos` | Sesión | `401` |
+| `POST /api/videos` | Sesión con correo verificado | `401`; `403` con `code: EMAIL_NOT_VERIFIED` |
 | `PUT` / `PATCH` / `DELETE /api/videos/:id` | Dueño o admin | `403` |
 | `GET /api/comments`, `GET /api/comments/:id` | Público | — |
 | `POST /api/comments` | Sesión | `401` |
@@ -322,7 +301,8 @@ Leyenda: **Sí** = permitido; **Propio** = solo sobre lo que creó; **No** = den
 | `PUT` / `PATCH /api/users/:id` | Dueño (también para el admin; sin `role`) | `403` |
 | `PATCH /api/users/:id/role` | Admin, sobre otro usuario | `403`; `400` si es el suyo |
 | `DELETE /api/users/:id` | Dueño o admin | `403` |
-| `GET /api/auth/me`, `POST /api/auth/logout` | Sesión | `401` |
+| `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/resend-verification` | Sesión | `401` |
+| `POST /api/auth/register`, `/login`, `/verify-email`, `/forgot-password`, `/reset-password`, `GET /api/auth/verify-email`, `/google` | Público | — |
 
 ### Recurso ajeno: 403 o 404
 
@@ -361,6 +341,33 @@ Cómo maneja la sesión:
   - Los casos que necesitan el token real están en las subcarpetas **09.1** y **10.1 · Con el token del correo**: verificar o restablecer (`200`), reutilizar el mismo token (`400`), y en la recuperación, que la contraseña anterior ya no entra (`401`) y la nueva sí (`200`). Para correrlas, copia el valor de `token=` del último correo (Ethereal o Mailtrap) en la variable de colección `verifyToken` o `resetToken` y ejecuta la subcarpeta sola. Si la variable está vacía, esas peticiones se omiten, así que la colección completa sigue pasando sin ellas.
 
 Está organizada por módulo (Auth, Users, Categories, Videos, Comments, Reactions, Seguridad, Verificación, Recuperación y Correo del proyecto) e incluye las peticiones **`ERROR ·`** con los casos de cuerpo inválido, id inexistente, id mal formado, duplicado y ruta inexistente.
+
+## Documentación del API (Swagger)
+
+| Ruta | Qué es |
+|---|---|
+| [`/docs`](http://localhost:3000/docs) | Swagger UI: todos los endpoints del API agrupados por módulo, con *Try it out* para probarlos |
+| [`/docs/openapi.json`](http://localhost:3000/docs/openapi.json) | La especificación OpenAPI 3.0.3 en JSON (se puede importar en Postman o Insomnia) |
+
+Las dos rutas son públicas. Están documentados los 43 endpoints del API (Entregas 1, 2 y 3); las vistas HTML no forman parte del API y no aparecen.
+
+### Probar rutas protegidas desde `/docs`
+
+1. Abre **Auth → `POST /auth/login`** → *Try it out* y ejecuta el ejemplo (`admin@videohub.com` / `Admin123!`) o cualquier usuario del seed.
+2. Copia el `token` de la respuesta, sin comillas.
+3. Da clic en **Authorize**, pega el token en `bearerAuth` (sin escribir `Bearer`) → *Authorize* → *Close*. Las rutas con candado ya responden con ese usuario, y el token se conserva al recargar la página.
+
+El login también deja la cookie de sesión `token` en tu navegador, y como `/docs` está en el mismo servidor, *Try it out* la manda sola. Por eso, aunque des *Logout* en Authorize, las rutas protegidas siguen respondiendo con ese usuario: para probar un `401` ejecuta antes `POST /auth/logout`, que borra la cookie. Para probar el `403 EMAIL_NOT_VERIFIED`, inicia sesión con `sin_verificar@videohub.com` / `Usuario123!` y ejecuta `POST /videos`.
+
+`GET /auth/google` y su callback redirigen a Google, así que *Try it out* no puede seguirlos: abre <http://localhost:3000/api/auth/google> en otra pestaña.
+
+### Cómo está organizada
+
+- **`src/config/swagger.config.ts`**: lo general y lo compartido. `info`, `servers` (se arma con `APP_URL` + `/api`), los `tags` en el orden en que aparecen, `securitySchemes` (`bearerAuth` para el JWT y `cookieAuth` para la cookie `token`), los esquemas de `components/schemas` (`User` sin contraseña, `Video`, `Category`, `Comment`, `Reaction`, los cuerpos de entrada y el formato de error `Error`) y las respuestas de error de `components/responses` (`ValidationError`, `Unauthorized`, `Forbidden`, `EmailNotVerified`, `NotFound`, `Conflict`...).
+- **Cada endpoint** se documenta con un comentario `/** @openapi ... */` justo arriba de su ruta, en `src/routes/*.routes.ts`, y reutiliza esos esquemas y respuestas con `$ref`. Las rutas que exigen un rol, ser el dueño o el correo verificado lo dicen en su descripción, igual que la tabla de permisos.
+- `swagger-jsdoc` busca los comentarios en `routes/*.routes.{ts,js}`, así que funciona igual con `npm run dev` (lee los `.ts`) que con `npm run build && npm start` (lee los `.js` de `dist/`). No activen `removeComments` en `tsconfig.json`: borraría los comentarios al compilar y `/docs` saldría vacío.
+
+**Al agregar o cambiar una ruta**, actualicen su comentario en el mismo commit. En el comentario va la ruta completa sin `/api` (`/videos/{id}`, no `/:id`), con 2 espacios por nivel de sangría y nunca tabuladores. Los textos con comas o `: ` dentro de `{ ... }` van entre comillas. Si un endpoint deja de aparecer en `/docs`, casi siempre es la sangría de su comentario.
 
 ## Logging
 
@@ -443,6 +450,7 @@ Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de
 │   ├── validators/              # Esquemas de Zod para validar body, params y query
 │   ├── config/
 │   │   ├── logger.ts                # Logger único (pino), log de peticiones e id de petición
+│   │   ├── swagger.config.ts        # Documento base de OpenAPI: info, servidores, tags, esquemas, errores y seguridad
 │   │   ├── passport.ts              # Estrategia de Google OAuth 2.0
 │   │   └── session.ts               # Firma del JWT y cookie de sesión
 │   ├── middleware/
