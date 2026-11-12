@@ -133,6 +133,7 @@ textarea { resize: vertical; }
 .mensaje-error { margin: 0; padding: 10px 12px; color: #8b1e1e; background: #fde8e8; border-radius: 8px; }
 .mensaje-exito { margin: 0; padding: 10px 12px; color: #155724; background: #e6f4ea; border-radius: 8px; }
 .ayuda { color: var(--texto-suave); font-size: .8rem; }
+.campo-error { color: #8b1e1e; font-size: .8rem; }
 .campo { display: grid; gap: 6px; }
 .campo label, .etiqueta-campo { font-weight: 600; font-size: .9rem; }
 

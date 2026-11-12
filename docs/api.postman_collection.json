@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "VideoHub API",
-    "description": "Colección de la API de VideoHub (Entrega 2). Ejecutar completa y en orden después de `npm run seed`.\n\nEl login del admin guarda el JWT en {{token}} con un script y la colección lo envía como Bearer en todas las peticiones. La carpeta Users inicia sesión con el usuario recién creado ({{newUserToken}}) para editar su propio perfil. La carpeta Seguridad usa a María ({{userToken}}) para los casos de 401, 403 y propiedad.",
+    "description": "Colección de la API de VideoHub (Entregas 2 y 3). Ejecutar completa y en orden después de `npm run seed`.\n\nEl login del admin guarda el JWT en {{token}} con un script y la colección lo envía como Bearer en todas las peticiones. La carpeta Users inicia sesión con el usuario recién creado ({{newUserToken}}) para editar su propio perfil. La carpeta Seguridad usa a María ({{userToken}}) para los casos de 401, 403 y propiedad.\n\nEntrega 3: la carpeta 09 cubre la verificación de correo, la 10 la recuperación de contraseña y la 11 el correo de comentario nuevo. Las subcarpetas *Con el token del correo* necesitan copiar el token desde el correo a `verifyToken` o `resetToken` (ver la descripción de cada carpeta); sin ese valor se omiten.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -33,6 +33,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@videohub.com\",\n  \"password\": \"Admin123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
               "host": [
@@ -42,15 +51,6 @@
                 "auth",
                 "login"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@videohub.com\",\n  \"password\": \"Admin123!\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -76,6 +76,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@videohub.com\",\n  \"password\": \"incorrecta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
               "host": [
@@ -85,15 +94,6 @@
                 "auth",
                 "login"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@videohub.com\",\n  \"password\": \"incorrecta\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -119,6 +119,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"no-es-un-correo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
               "host": [
@@ -128,15 +137,6 @@
                 "auth",
                 "login"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"no-es-un-correo\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -163,15 +163,8 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "register"
-              ]
+            "auth": {
+              "type": "noauth"
             },
             "body": {
               "mode": "raw",
@@ -182,8 +175,15 @@
                 }
               }
             },
-            "auth": {
-              "type": "noauth"
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
             }
           }
         },
@@ -208,15 +208,8 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "register"
-              ]
+            "auth": {
+              "type": "noauth"
             },
             "body": {
               "mode": "raw",
@@ -227,8 +220,15 @@
                 }
               }
             },
-            "auth": {
-              "type": "noauth"
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
             }
           }
         },
@@ -253,15 +253,8 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "register"
-              ]
+            "auth": {
+              "type": "noauth"
             },
             "body": {
               "mode": "raw",
@@ -272,8 +265,15 @@
                 }
               }
             },
-            "auth": {
-              "type": "noauth"
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
             }
           }
         },
@@ -405,15 +405,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"nuevo{{$timestamp}}\",\n  \"email\": \"nuevo{{$timestamp}}@mail.com\",\n  \"password\": \"Secreta123!\",\n  \"description\": \"Usuario creado desde Postman\",\n  \"profileImage\": \"https://picsum.photos/seed/nuevo/200\"\n}",
@@ -422,6 +413,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
             }
           }
         },
@@ -447,15 +447,8 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
+            "auth": {
+              "type": "noauth"
             },
             "body": {
               "mode": "raw",
@@ -466,8 +459,15 @@
                 }
               }
             },
-            "auth": {
-              "type": "noauth"
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             }
           }
         },
@@ -550,14 +550,14 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/users/{{newUserId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{newUserId}}"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newUserToken}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -569,14 +569,14 @@
                 }
               }
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{newUserToken}}",
-                  "type": "string"
-                }
+            "url": {
+              "raw": "{{baseUrl}}/users/{{newUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{newUserId}}"
               ]
             }
           }
@@ -602,14 +602,14 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/users/{{newUserId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{newUserId}}"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newUserToken}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -621,14 +621,14 @@
                 }
               }
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{newUserToken}}",
-                  "type": "string"
-                }
+            "url": {
+              "raw": "{{baseUrl}}/users/{{newUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{newUserId}}"
               ]
             }
           }
@@ -655,6 +655,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/users/{{newUserId}}/role",
               "host": [
@@ -665,15 +674,6 @@
                 "{{newUserId}}",
                 "role"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"role\": \"admin\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -699,15 +699,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"ab\",\n  \"email\": \"correo-invalido\",\n  \"password\": \"123\",\n  \"role\": \"superadmin\"\n}",
@@ -716,6 +707,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
             }
           }
         },
@@ -741,15 +741,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"admin\",\n  \"email\": \"admin@videohub.com\",\n  \"password\": \"Secreta123!\"\n}",
@@ -758,6 +749,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
             }
           }
         },
@@ -783,14 +783,14 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/users/{{newUserId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{newUserId}}"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newUserToken}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -802,14 +802,14 @@
                 }
               }
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{newUserToken}}",
-                  "type": "string"
-                }
+            "url": {
+              "raw": "{{baseUrl}}/users/{{newUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{newUserId}}"
               ]
             }
           }
@@ -893,6 +893,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"fantasma\",\n  \"email\": \"fantasma@mail.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/users/{{userId}}",
               "host": [
@@ -902,15 +911,6 @@
                 "users",
                 "{{userId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"fantasma\",\n  \"email\": \"fantasma@mail.com\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -935,14 +935,14 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/users/{{newUserId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{newUserId}}"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newUserToken}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -954,14 +954,14 @@
                 }
               }
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{newUserToken}}",
-                  "type": "string"
-                }
+            "url": {
+              "raw": "{{baseUrl}}/users/{{newUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{newUserId}}"
               ]
             }
           }
@@ -1112,15 +1112,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Categoría {{$timestamp}}\",\n  \"description\": \"Creada desde Postman\"\n}",
@@ -1129,6 +1120,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
             }
           }
         },
@@ -1181,6 +1181,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Editada {{$timestamp}}\",\n  \"description\": \"Descripción reemplazada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/categories/{{newCategoryId}}",
               "host": [
@@ -1190,15 +1199,6 @@
                 "categories",
                 "{{newCategoryId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Editada {{$timestamp}}\",\n  \"description\": \"Descripción reemplazada\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -1223,6 +1223,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Solo cambio la descripción\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/categories/{{newCategoryId}}",
               "host": [
@@ -1232,15 +1241,6 @@
                 "categories",
                 "{{newCategoryId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"description\": \"Solo cambio la descripción\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -1266,15 +1266,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"\"\n}",
@@ -1283,6 +1274,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
             }
           }
         },
@@ -1308,15 +1308,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Tecnología\"\n}",
@@ -1325,6 +1316,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
             }
           }
         },
@@ -1352,15 +1352,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Ignora creador {{$timestamp}}\",\n  \"createdBy\": \"{{nonexistentId}}\"\n}",
@@ -1369,6 +1360,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
             }
           }
         },
@@ -1480,6 +1480,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Fantasma\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/categories/{{nonexistentId}}",
               "host": [
@@ -1489,15 +1498,6 @@
                 "categories",
                 "{{nonexistentId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Fantasma\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -1717,15 +1717,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/videos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Video de prueba {{$timestamp}}\",\n  \"description\": \"Publicado desde Postman\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"videoUrl\": \"https://www.w3schools.com/html/mov_bbb.mp4\",\n  \"thumbnailUrl\": \"https://picsum.photos/seed/postman/640/360\"\n}",
@@ -1734,6 +1725,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/videos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "videos"
+              ]
             }
           }
         },
@@ -1786,6 +1786,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Video editado {{$timestamp}}\",\n  \"description\": \"Reemplazado\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"videoUrl\": \"https://www.w3schools.com/html/mov_bbb.mp4\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/videos/{{newVideoId}}",
               "host": [
@@ -1795,15 +1804,6 @@
                 "videos",
                 "{{newVideoId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Video editado {{$timestamp}}\",\n  \"description\": \"Reemplazado\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"videoUrl\": \"https://www.w3schools.com/html/mov_bbb.mp4\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -1828,6 +1828,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Solo cambio el título\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/videos/{{newVideoId}}",
               "host": [
@@ -1837,15 +1846,6 @@
                 "videos",
                 "{{newVideoId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Solo cambio el título\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -1871,15 +1871,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/videos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"description\": \"Falta el título\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"videoUrl\": \"no-es-url\",\n  \"likesCount\": 999\n}",
@@ -1888,6 +1879,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/videos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "videos"
+              ]
             }
           }
         },
@@ -1915,15 +1915,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/videos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Autor tomado del token {{$timestamp}}\",\n  \"authorId\": \"{{nonexistentId}}\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"videoUrl\": \"https://www.w3schools.com/html/mov_bbb.mp4\"\n}",
@@ -1932,6 +1923,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/videos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "videos"
+              ]
             }
           }
         },
@@ -2077,6 +2077,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Fantasma\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/videos/{{nonexistentId}}",
               "host": [
@@ -2086,15 +2095,6 @@
                 "videos",
                 "{{nonexistentId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Fantasma\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -2216,15 +2216,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/comments",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"video\": \"{{videoId}}\",\n  \"content\": \"Comentario creado desde Postman\"\n}",
@@ -2233,6 +2224,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comments"
+              ]
             }
           }
         },
@@ -2285,6 +2285,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Comentario editado (PUT)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/comments/{{newCommentId}}",
               "host": [
@@ -2294,15 +2303,6 @@
                 "comments",
                 "{{newCommentId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"content\": \"Comentario editado (PUT)\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -2327,6 +2327,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Comentario editado (PATCH)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/comments/{{newCommentId}}",
               "host": [
@@ -2336,15 +2345,6 @@
                 "comments",
                 "{{newCommentId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"content\": \"Comentario editado (PATCH)\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -2370,15 +2370,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/comments",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"video\": \"{{videoId}}\",\n  \"content\": \"\"\n}",
@@ -2387,6 +2378,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comments"
+              ]
             }
           }
         },
@@ -2412,15 +2412,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/comments",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"video\": \"{{nonexistentId}}\",\n  \"content\": \"Hola\"\n}",
@@ -2429,6 +2420,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comments"
+              ]
             }
           }
         },
@@ -2512,6 +2512,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Hola\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/comments/{{nonexistentId}}",
               "host": [
@@ -2521,15 +2530,6 @@
                 "comments",
                 "{{nonexistentId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"content\": \"Hola\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -2652,15 +2652,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/reactions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"video\": \"{{videoId}}\",\n  \"type\": \"like\"\n}",
@@ -2669,6 +2660,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reactions"
+              ]
             }
           }
         },
@@ -2722,15 +2722,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/reactions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"video\": \"{{videoId}}\"\n}",
@@ -2739,6 +2730,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reactions"
+              ]
             }
           }
         },
@@ -2764,15 +2764,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/reactions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"video\": \"123\",\n  \"type\": \"dislike\"\n}",
@@ -2781,6 +2772,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reactions"
+              ]
             }
           }
         },
@@ -2806,15 +2806,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/reactions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"video\": \"{{nonexistentId}}\"\n}",
@@ -2823,6 +2814,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reactions"
+              ]
             }
           }
         },
@@ -2847,6 +2847,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"like\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/reactions/{{newReactionId}}",
               "host": [
@@ -2857,16 +2866,7 @@
                 "{{newReactionId}}"
               ]
             },
-            "description": "Decisión de diseño: una reacción solo se crea o se elimina. No hay PUT ni PATCH.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"type\": \"like\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
+            "description": "Decisión de diseño: una reacción solo se crea o se elimina. No hay PUT ni PATCH."
           }
         },
         {
@@ -2890,6 +2890,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"like\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/reactions/{{newReactionId}}",
               "host": [
@@ -2899,15 +2908,6 @@
                 "reactions",
                 "{{newReactionId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"type\": \"like\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -3081,15 +3081,6 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{ esto no es json",
@@ -3098,6 +3089,15 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
             }
           }
         }
@@ -3105,7 +3105,6 @@
     },
     {
       "name": "08 - Seguridad (401, 403 y ownership)",
-      "description": "Casos de seguridad con María (usuario normal) y el admin del login. Token expirado: baja JWT_EXPIRES_IN (p. ej. 10s) en el .env, reinicia, haz login, espera y repite /auth/me: responde 401.",
       "item": [
         {
           "name": "Login de María (usuario normal)",
@@ -3131,15 +3130,8 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
+            "auth": {
+              "type": "noauth"
             },
             "body": {
               "mode": "raw",
@@ -3150,8 +3142,15 @@
                 }
               }
             },
-            "auth": {
-              "type": "noauth"
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             }
           }
         },
@@ -3168,9 +3167,15 @@
               }
             }
           ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
           "request": {
             "method": "GET",
             "header": [],
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{baseUrl}}/auth/me",
               "host": [
@@ -3180,13 +3185,7 @@
                 "auth",
                 "me"
               ]
-            },
-            "auth": {
-              "type": "noauth"
             }
-          },
-          "protocolProfileBehavior": {
-            "disableCookies": true
           }
         },
         {
@@ -3202,6 +3201,9 @@
               }
             }
           ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
           "request": {
             "method": "GET",
             "header": [
@@ -3210,6 +3212,9 @@
                 "value": "Bearer token-invalido"
               }
             ],
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{baseUrl}}/auth/me",
               "host": [
@@ -3219,13 +3224,7 @@
                 "auth",
                 "me"
               ]
-            },
-            "auth": {
-              "type": "noauth"
             }
-          },
-          "protocolProfileBehavior": {
-            "disableCookies": true
           }
         },
         {
@@ -3253,6 +3252,9 @@
               }
             }
           ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
           "request": {
             "method": "GET",
             "header": [
@@ -3261,6 +3263,9 @@
                 "value": "Bearer {{tamperedToken}}"
               }
             ],
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{baseUrl}}/auth/me",
               "host": [
@@ -3270,13 +3275,7 @@
                 "auth",
                 "me"
               ]
-            },
-            "auth": {
-              "type": "noauth"
             }
-          },
-          "protocolProfileBehavior": {
-            "disableCookies": true
           }
         },
         {
@@ -3300,13 +3299,14 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -3318,14 +3318,13 @@
                 }
               }
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{userToken}}",
-                  "type": "string"
-                }
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
               ]
             }
           }
@@ -3346,15 +3345,6 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3363,6 +3353,15 @@
                   "value": "{{userToken}}",
                   "type": "string"
                 }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
               ]
             }
           }
@@ -3388,15 +3387,14 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/users/{{mariaId}}/role",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{mariaId}}",
-                "role"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -3408,14 +3406,15 @@
                 }
               }
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{userToken}}",
-                  "type": "string"
-                }
+            "url": {
+              "raw": "{{baseUrl}}/users/{{mariaId}}/role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{mariaId}}",
+                "role"
               ]
             }
           }
@@ -3441,14 +3440,14 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/users/{{adminId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{adminId}}"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -3460,14 +3459,14 @@
                 }
               }
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{userToken}}",
-                  "type": "string"
-                }
+            "url": {
+              "raw": "{{baseUrl}}/users/{{adminId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{adminId}}"
               ]
             }
           }
@@ -3494,6 +3493,9 @@
           "request": {
             "method": "GET",
             "header": [],
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{baseUrl}}/videos?limit=100",
               "host": [
@@ -3508,9 +3510,6 @@
                   "value": "100"
                 }
               ]
-            },
-            "auth": {
-              "type": "noauth"
             }
           }
         },
@@ -3535,14 +3534,14 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/videos/{{foreignVideoId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{foreignVideoId}}"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -3554,14 +3553,14 @@
                 }
               }
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{userToken}}",
-                  "type": "string"
-                }
+            "url": {
+              "raw": "{{baseUrl}}/videos/{{foreignVideoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "videos",
+                "{{foreignVideoId}}"
               ]
             }
           }
@@ -3582,16 +3581,6 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/videos/{{foreignVideoId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "videos",
-                "{{foreignVideoId}}"
-              ]
-            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3600,6 +3589,16 @@
                   "value": "{{userToken}}",
                   "type": "string"
                 }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/videos/{{foreignVideoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "videos",
+                "{{foreignVideoId}}"
               ]
             }
           }
@@ -3628,13 +3627,14 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/comments",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "comments"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -3646,14 +3646,13 @@
                 }
               }
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{userToken}}",
-                  "type": "string"
-                }
+            "url": {
+              "raw": "{{baseUrl}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comments"
               ]
             }
           }
@@ -3679,6 +3678,15 @@
                 "value": "application/json"
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Editado por el admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/comments/{{mariaCommentId}}",
               "host": [
@@ -3688,15 +3696,6 @@
                 "comments",
                 "{{mariaCommentId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"content\": \"Editado por el admin\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -3722,13 +3721,14 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/reactions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -3740,14 +3740,13 @@
                 }
               }
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{userToken}}",
-                  "type": "string"
-                }
+            "url": {
+              "raw": "{{baseUrl}}/reactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reactions"
               ]
             }
           }
@@ -3770,15 +3769,6 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/reactions",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions"
-              ]
-            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3787,6 +3777,15 @@
                   "value": "{{userToken}}",
                   "type": "string"
                 }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reactions"
               ]
             }
           }
@@ -3807,6 +3806,16 @@
           "request": {
             "method": "GET",
             "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
             "url": {
               "raw": "{{baseUrl}}/reactions?user={{adminId}}",
               "host": [
@@ -3819,16 +3828,6 @@
                 {
                   "key": "user",
                   "value": "{{adminId}}"
-                }
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{userToken}}",
-                  "type": "string"
                 }
               ]
             }
@@ -3878,16 +3877,6 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/reactions/{{mariaReactionId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "reactions",
-                "{{mariaReactionId}}"
-              ]
-            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3896,6 +3885,16 @@
                   "value": "{{userToken}}",
                   "type": "string"
                 }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reactions/{{mariaReactionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reactions",
+                "{{mariaReactionId}}"
               ]
             }
           }
@@ -3944,16 +3943,6 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/auth/logout",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "logout"
-              ]
-            },
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3963,14 +3952,25 @@
                   "type": "string"
                 }
               ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
             }
           }
         }
-      ]
+      ],
+      "description": "Casos de seguridad con María (usuario normal) y el admin del login. Token expirado: baja JWT_EXPIRES_IN (p. ej. 10s) en el .env, reinicia, haz login, espera y repite /auth/me: responde 401."
     },
     {
-      "name": "09 - Correos y Tokens (Entrega 3)",
-      "description": "Pruebas de verificación de correo, reenvío, tokens criptográficos, anti-enumeración en recuperación de contraseñas y restricción 403 EMAIL_NOT_VERIFIED.",
+      "name": "09 - Verificación de correo",
+      "description": "Flujo de verificación con el usuario `sin_verificar@videohub.com` del seed.\n\n1. Corre la colección (o esta carpeta). *Reenviar correo de verificación* envía un enlace nuevo, invalida los anteriores y vacía la variable `verifyToken`.\n2. Abre ese correo en Ethereal o Mailtrap (ver README) y copia el valor de `token=` del enlace en la variable de colección `verifyToken`.\n3. Corre la subcarpeta **09.1 · Con el token del correo**: verifica (200), reutiliza el mismo token (400) y confirma `emailVerified: true` en `/auth/me`.\n\nSin `verifyToken`, la subcarpeta se omite y el resto de la colección sigue pasando.",
       "item": [
         {
           "name": "Login como usuario sin verificar (200)",
@@ -3982,8 +3982,7 @@
                 "exec": [
                   "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
                   "var json = pm.response.json();",
-                  "pm.expect(json.token).to.be.a(\"string\");",
-                  "pm.expect(json.user.emailVerified).to.be.false;",
+                  "pm.test(\"Inicia sesión aunque no esté verificado\", function () { pm.expect(json.token).to.be.a(\"string\"); pm.expect(json.user.emailVerified).to.eql(false); });",
                   "pm.collectionVariables.set(\"unverifiedUserToken\", json.token);"
                 ]
               }
@@ -3997,15 +3996,8 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
+            "auth": {
+              "type": "noauth"
             },
             "body": {
               "mode": "raw",
@@ -4015,6 +4007,55 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sesión sin verificar: /auth/me incluye emailVerified (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"emailVerified es false\", function () { pm.expect(pm.response.json().emailVerified).to.eql(false); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{unverifiedUserToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
             }
           }
         },
@@ -4026,11 +4067,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Responde 403 Forbidden\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Responde 403\", function () { pm.response.to.have.status(403); });",
                   "var json = pm.response.json();",
-                  "pm.expect(json.error).to.be.an(\"object\");",
-                  "pm.expect(json.error.code).to.eql(\"EMAIL_NOT_VERIFIED\");",
-                  "pm.expect(json.error.message).to.include(\"Verifica tu correo\");"
+                  "pm.test(\"Código EMAIL_NOT_VERIFIED\", function () { pm.expect(json.error.code).to.eql(\"EMAIL_NOT_VERIFIED\"); pm.expect(json.error.message).to.include(\"Verifica tu correo\"); });"
                 ]
               }
             }
@@ -4041,12 +4080,27 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{unverifiedUserToken}}"
               }
             ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{unverifiedUserToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Video no autorizado sin verificar\",\n  \"description\": \"No debe publicarse\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"videoUrl\": \"https://example.com/blocked.mp4\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/videos",
               "host": [
@@ -4055,15 +4109,6 @@
               "path": [
                 "videos"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Video no autorizado sin verificar\",\n  \"description\": \"No debe publicarse\",\n  \"category\": \"{{categoryId}}\",\n  \"videoUrl\": \"https://example.com/blocked.mp4\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -4076,20 +4121,26 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
-                  "var json = pm.response.json();",
-                  "pm.expect(json.message).to.include(\"Correo de verificación reenviado\");"
+                  "pm.test(\"Confirma el reenvío\", function () { pm.expect(pm.response.json().message).to.include(\"reenviado\"); });",
+                  "// El reenvío invalida los enlaces anteriores: el token guardado de otra corrida ya no sirve",
+                  "pm.collectionVariables.unset(\"verifyToken\");"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{unverifiedUserToken}}"
-              }
-            ],
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{unverifiedUserToken}}",
+                  "type": "string"
+                }
+              ]
+            },
             "url": {
               "raw": "{{baseUrl}}/auth/resend-verification",
               "host": [
@@ -4103,28 +4154,28 @@
           }
         },
         {
-          "name": "Reenviar verificación de correo ya verificado (200 informativo)",
+          "name": "ERROR · Reenviar verificación sin sesión (401)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
-                  "var json = pm.response.json();",
-                  "pm.expect(json.message).to.include(\"ya se encuentra verificado\");"
+                  "pm.test(\"Responde 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"Error con formato { error: { message } }\", function () { var j = pm.response.json(); pm.expect(j.error).to.be.an(\"object\"); pm.expect(j.error.message).to.be.a(\"string\"); });"
                 ]
               }
             }
           ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{baseUrl}}/auth/resend-verification",
               "host": [
@@ -4138,7 +4189,7 @@
           }
         },
         {
-          "name": "ERROR · Verificar correo con token inválido o inexistente (400)",
+          "name": "ERROR · Verificar correo con un token inválido (400)",
           "event": [
             {
               "listen": "test",
@@ -4146,8 +4197,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Responde 400\", function () { pm.response.to.have.status(400); });",
-                  "var json = pm.response.json();",
-                  "pm.expect(json.error.message).to.include(\"inválido\");"
+                  "pm.test(\"Error con formato { error: { message } }\", function () { var j = pm.response.json(); pm.expect(j.error).to.be.an(\"object\"); pm.expect(j.error.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Mensaje claro\", function () { pm.expect(pm.response.json().error.message).to.include(\"inválido\"); });"
                 ]
               }
             }
@@ -4160,15 +4211,8 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/verify-email",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "verify-email"
-              ]
+            "auth": {
+              "type": "noauth"
             },
             "body": {
               "mode": "raw",
@@ -4178,9 +4222,274 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "verify-email"
+              ]
             }
           }
         },
+        {
+          "name": "ERROR · Verificar correo sin token (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Señala el campo token\", function () { var d = pm.response.json().error.details || []; pm.expect(d.map(function (x) { return x.field; })).to.include(\"token\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "verify-email"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reenviar verificación de un correo ya verificado (200 informativo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"No envía nada y lo indica\", function () { pm.expect(pm.response.json().message).to.include(\"ya se encuentra verificado\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/resend-verification",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "resend-verification"
+              ]
+            }
+          }
+        },
+        {
+          "name": "09.1 · Con el token del correo",
+          "description": "Se ejecutan solos, después de copiar en la variable de colección `verifyToken` el token del último correo de verificación (el valor de `token=` en el enlace). Si la variable está vacía, las peticiones se omiten.",
+          "item": [
+            {
+              "name": "Verificar correo con el token del correo (200)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"verifyToken\")) {",
+                      "  console.log(\"Se omite: la variable verifyToken está vacía. Copia el token del último correo de verificación (ver la descripción de la carpeta 09).\");",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Queda verificado\", function () { pm.expect(pm.response.json().emailVerified).to.eql(true); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{verifyToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/verify-email",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "verify-email"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "ERROR · Verificar correo con un token ya usado (400)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"verifyToken\")) {",
+                      "  console.log(\"Se omite: la variable verifyToken está vacía. Copia el token del último correo de verificación (ver la descripción de la carpeta 09).\");",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Responde 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"Error con formato { error: { message } }\", function () { var j = pm.response.json(); pm.expect(j.error).to.be.an(\"object\"); pm.expect(j.error.message).to.be.a(\"string\"); });",
+                      "pm.test(\"Indica que el token ya no sirve\", function () { pm.expect(pm.response.json().error.message).to.include(\"ya utilizado\"); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{verifyToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/verify-email",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "verify-email"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Sesión con el correo verificado: /auth/me (200)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"verifyToken\")) {",
+                      "  console.log(\"Se omite: la variable verifyToken está vacía. Copia el token del último correo de verificación (ver la descripción de la carpeta 09).\");",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"emailVerified es true\", function () { pm.expect(pm.response.json().emailVerified).to.eql(true); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{unverifiedUserToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 - Recuperación de contraseña",
+      "description": "Flujo de recuperación con `carlos@videohub.com`, que no se usa en el resto de la colección.\n\n1. Corre la colección (o esta carpeta). *Solicitar recuperación de contraseña* envía el enlace a Carlos, invalida los anteriores y vacía la variable `resetToken`.\n2. Abre ese correo en Ethereal o Mailtrap y copia el valor de `token=` del enlace en la variable de colección `resetToken`.\n3. Corre la subcarpeta **10.1 · Con el token del correo**: restablece (200), reutiliza el token (400), la contraseña anterior ya no entra (401) y la nueva sí (200).\n\nSin `resetToken`, la subcarpeta se omite.",
+      "item": [
         {
           "name": "Solicitar recuperación de contraseña (200)",
           "event": [
@@ -4190,8 +4499,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
-                  "var json = pm.response.json();",
-                  "pm.expect(json.message).to.include(\"recibirás un enlace\");"
+                  "var message = pm.response.json().message;",
+                  "pm.test(\"Mensaje genérico\", function () { pm.expect(message).to.include(\"recibirás un enlace\"); });",
+                  "pm.collectionVariables.set(\"forgotMessage\", message);",
+                  "// Pedir un enlace nuevo invalida los anteriores: el token guardado de otra corrida ya no sirve",
+                  "pm.collectionVariables.unset(\"resetToken\");"
                 ]
               }
             }
@@ -4204,6 +4516,18 @@
                 "value": "application/json"
               }
             ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"carlos@videohub.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/auth/forgot-password",
               "host": [
@@ -4213,29 +4537,19 @@
                 "auth",
                 "forgot-password"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"maria@videohub.com\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
         {
-          "name": "Solicitar recuperación con correo inexistente - Anti-enumeración (200)",
+          "name": "Solicitar recuperación con un correo no registrado (200, mismo mensaje)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Responde 200 idéntico\", function () { pm.response.to.have.status(200); });",
-                  "var json = pm.response.json();",
-                  "pm.expect(json.message).to.include(\"recibirás un enlace\");"
+                  "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Mismo mensaje que con un correo registrado\", function () { pm.expect(pm.response.json().message).to.eql(pm.collectionVariables.get(\"forgotMessage\")); });"
                 ]
               }
             }
@@ -4248,6 +4562,18 @@
                 "value": "application/json"
               }
             ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"no_existe@videohub.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/auth/forgot-password",
               "host": [
@@ -4257,20 +4583,11 @@
                 "auth",
                 "forgot-password"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"inexistente_total@noexiste.com\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
         {
-          "name": "ERROR · Restablecer contraseña con token inválido o expirado (400)",
+          "name": "ERROR · Solicitar recuperación con un correo mal formado (400)",
           "event": [
             {
               "listen": "test",
@@ -4278,8 +4595,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Responde 400\", function () { pm.response.to.have.status(400); });",
-                  "var json = pm.response.json();",
-                  "pm.expect(json.error.message).to.include(\"inválido\");"
+                  "pm.test(\"Señala el campo email\", function () { var d = pm.response.json().error.details || []; pm.expect(d.map(function (x) { return x.field; })).to.include(\"email\"); });"
                 ]
               }
             }
@@ -4292,15 +4608,55 @@
                 "value": "application/json"
               }
             ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"no-es-un-correo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
-              "raw": "{{baseUrl}}/auth/reset-password",
+              "raw": "{{baseUrl}}/auth/forgot-password",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "auth",
-                "reset-password"
+                "forgot-password"
               ]
+            }
+          }
+        },
+        {
+          "name": "ERROR · Restablecer con un token inválido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Error con formato { error: { message } }\", function () { var j = pm.response.json(); pm.expect(j.error).to.be.an(\"object\"); pm.expect(j.error.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Mensaje claro\", function () { pm.expect(pm.response.json().error.message).to.include(\"inválido\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
             },
             "body": {
               "mode": "raw",
@@ -4310,18 +4666,29 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
             }
           }
         },
         {
-          "name": "Correo del dominio: Notificar al autor del video al comentar (201)",
+          "name": "ERROR · Restablecer con una contraseña que no cumple las reglas (400)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Comentario creado responde 201\", function () { pm.response.to.have.status(201); });"
+                  "pm.test(\"Responde 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Señala el campo password (mismas reglas que el registro)\", function () { var d = pm.response.json().error.details || []; pm.expect(d.map(function (x) { return x.field; })).to.include(\"password\"); });"
                 ]
               }
             }
@@ -4332,12 +4699,324 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{userToken}}"
               }
             ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"password\": \"corta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            }
+          }
+        },
+        {
+          "name": "10.1 · Con el token del correo",
+          "description": "Se ejecutan solos, después de copiar en la variable de colección `resetToken` el token del último correo de recuperación de `carlos@videohub.com`. Cambian la contraseña de Carlos a `NuevaPassword123!` (`npm run seed` la restablece). Si la variable está vacía, las peticiones se omiten.",
+          "item": [
+            {
+              "name": "Restablecer contraseña con el token del correo (200)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"resetToken\")) {",
+                      "  console.log(\"Se omite: la variable resetToken está vacía. Copia el token del último correo de recuperación (ver la descripción de la carpeta 10).\");",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Confirma el cambio\", function () { pm.expect(pm.response.json().message).to.include(\"actualizada\"); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"password\": \"NuevaPassword123!\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/reset-password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "reset-password"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "ERROR · Restablecer con un token ya usado (400)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"resetToken\")) {",
+                      "  console.log(\"Se omite: la variable resetToken está vacía. Copia el token del último correo de recuperación (ver la descripción de la carpeta 10).\");",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Responde 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"Error con formato { error: { message } }\", function () { var j = pm.response.json(); pm.expect(j.error).to.be.an(\"object\"); pm.expect(j.error.message).to.be.a(\"string\"); });",
+                      "pm.test(\"Indica que el token ya no sirve\", function () { pm.expect(pm.response.json().error.message).to.include(\"ya utilizado\"); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"password\": \"OtraPassword123!\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/reset-password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "reset-password"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "ERROR · Login con la contraseña anterior (401)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"resetToken\")) {",
+                      "  console.log(\"Se omite: la variable resetToken está vacía. Copia el token del último correo de recuperación (ver la descripción de la carpeta 10).\");",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Responde 401\", function () { pm.response.to.have.status(401); });",
+                      "pm.test(\"Error con formato { error: { message } }\", function () { var j = pm.response.json(); pm.expect(j.error).to.be.an(\"object\"); pm.expect(j.error.message).to.be.a(\"string\"); });"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "disableCookies": true
+              },
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"carlos@videohub.com\",\n  \"password\": \"Usuario123!\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Login con la contraseña nueva (200)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"resetToken\")) {",
+                      "  console.log(\"Se omite: la variable resetToken está vacía. Copia el token del último correo de recuperación (ver la descripción de la carpeta 10).\");",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Devuelve el token de sesión\", function () { pm.expect(pm.response.json().token).to.be.a(\"string\"); });"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "disableCookies": true
+              },
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"carlos@videohub.com\",\n  \"password\": \"NuevaPassword123!\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 - Correo del proyecto (comentario nuevo)",
+      "description": "Al comentar un video, el API envía un correo al autor del video (no a quien comenta). Usa la sesión de María (`{{userToken}}`) y el video ajeno `{{foreignVideoId}}` de la carpeta 08. Después de correrla, en Ethereal o Mailtrap debe aparecer el correo *[VideoHub] Nuevo comentario en tu video* dirigido al autor de ese video, con el HTML del segundo comentario escapado (se ve como texto, no como enlace). El comentario de María en su propio video no genera correo.",
+      "item": [
+        {
+          "name": "Comentar el video de otro usuario: notifica al autor (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"El autor del comentario es María\", function () { pm.expect(String(pm.response.json().author.userId)).to.eql(pm.collectionVariables.get(\"mariaId\")); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"video\": \"{{foreignVideoId}}\",\n  \"content\": \"¡Excelente video! Este comentario dispara el correo al autor.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{baseUrl}}/comments",
               "host": [
@@ -4346,81 +5025,207 @@
               "path": [
                 "comments"
               ]
+            }
+          }
+        },
+        {
+          "name": "Comentar con HTML en el texto: el correo lo muestra escapado (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"video\": \"{{videoId}}\",\n  \"content\": \"¡Excelente video tutorial! Comentario para disparar notificación por correo al autor.\"\n}",
+              "raw": "{\n  \"video\": \"{{foreignVideoId}}\",\n  \"content\": \"<a href=\\\"https://ejemplo.com\\\">Haz clic aquí</a> <b>texto en negritas</b>\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buscar un video propio de María",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () { pm.response.to.have.status(200); });",
+                  "var videos = pm.response.json();",
+                  "pm.test(\"María tiene al menos un video\", function () { pm.expect(videos.length).to.be.above(0); });",
+                  "pm.collectionVariables.set(\"mariaVideoId\", videos[0]._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/{{mariaId}}/videos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{mariaId}}",
+                "videos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Comentar su propio video: no envía correo (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"video\": \"{{mariaVideoId}}\",\n  \"content\": \"Comentario en mi propio video: no debe llegar notificación.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comments"
+              ]
             }
           }
         }
       ]
     }
   ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:3000/api",
-      "type": "string"
+      "value": "http://localhost:3000/api"
     },
     {
       "key": "nonexistentId",
-      "value": "64b7f0c2a1b2c3d4e5f60718",
-      "type": "string"
+      "value": "64b7f0c2a1b2c3d4e5f60718"
     },
     {
       "key": "badId",
-      "value": "123abc",
-      "type": "string"
+      "value": "123abc"
     },
     {
       "key": "adminId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "userId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "categoryId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "videoId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "newUserId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "newCategoryId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "newVideoId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "newCommentId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "newReactionId",
-      "value": "",
-      "type": "string"
+      "value": ""
     },
     {
       "key": "token",
@@ -4465,16 +5270,26 @@
     {
       "key": "tamperedToken",
       "value": ""
+    },
+    {
+      "key": "unverifiedUserToken",
+      "value": ""
+    },
+    {
+      "key": "verifyToken",
+      "value": ""
+    },
+    {
+      "key": "resetToken",
+      "value": ""
+    },
+    {
+      "key": "forgotMessage",
+      "value": ""
+    },
+    {
+      "key": "mariaVideoId",
+      "value": ""
     }
-  ],
-  "auth": {
-    "type": "bearer",
-    "bearer": [
-      {
-        "key": "token",
-        "value": "{{token}}",
-        "type": "string"
-      }
-    ]
-  }
+  ]
 }
