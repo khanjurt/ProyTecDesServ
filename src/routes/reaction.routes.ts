@@ -24,36 +24,58 @@ router
    * /reactions:
    *   get:
    *     tags: [Reactions]
-   *     summary: Listar reacciones propias o todas como admin
-   *     security: [{ bearerAuth: [] }]
+   *     summary: Lista reacciones
+   *     description: >-
+   *       Con sesión. Un usuario ve solo sus reacciones (pedir `user` de otra persona responde 403); el **admin** ve
+   *       todas y puede filtrar por `user`.
+   *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
    *     parameters:
    *       - in: query
    *         name: video
-   *         schema: { type: string }
+   *         description: Id del video
+   *         schema: { type: string, pattern: '^[0-9a-fA-F]{24}$' }
    *       - in: query
    *         name: user
-   *         schema: { type: string }
+   *         description: Id del usuario (solo el propio, salvo el admin)
+   *         schema: { type: string, pattern: '^[0-9a-fA-F]{24}$' }
    *     responses:
-   *       200: { description: Lista de reacciones }
+   *       200:
+   *         description: Lista de reacciones
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: array
+   *               items: { $ref: '#/components/schemas/Reaction' }
+   *       400: { $ref: '#/components/responses/ValidationError' }
    *       401: { $ref: '#/components/responses/Unauthorized' }
    *       403: { $ref: '#/components/responses/Forbidden' }
+   */
+  .get(requireAuth,validate({ query: listReactionsQuery }), getAllReactions)
+  /**
+   * @openapi
+   * /reactions:
    *   post:
    *     tags: [Reactions]
-   *     summary: Dar like a un video
-   *     security: [{ bearerAuth: [] }]
+   *     summary: Da me gusta a un video
+   *     description: >-
+   *       Con sesión. El dueño es el usuario de la sesión. Suma 1 a `likesCount` del video. Un usuario solo puede dar un
+   *       me gusta por video (409). Si el video no existe responde 400.
+   *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
    *     requestBody:
    *       required: true
    *       content:
    *         application/json:
-   *           schema:
-   *             $ref: '#/components/schemas/ReactionInput'
+   *           schema: { $ref: '#/components/schemas/ReactionInput' }
    *     responses:
-   *       201: { description: Reacción creada }
-   *       400: { $ref: '#/components/responses/BadRequest' }
+   *       201:
+   *         description: Reacción creada
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/Reaction' }
+   *       400: { $ref: '#/components/responses/ValidationError' }
    *       401: { $ref: '#/components/responses/Unauthorized' }
    *       409: { $ref: '#/components/responses/Conflict' }
    */
-  .get(requireAuth,validate({ query: listReactionsQuery }), getAllReactions)
   .post(requireAuth, ignoreBodyFields("user"), validate({ body: createReactionBody }), createReaction);
 
 router
@@ -63,41 +85,77 @@ router
    * /reactions/{id}:
    *   get:
    *     tags: [Reactions]
-   *     summary: Obtener una reacción propia o de un admin
-   *     security: [{ bearerAuth: [] }]
+   *     summary: Detalle de una reacción
+   *     description: '**Su dueño o un admin**. Una reacción ajena responde 404, para no revelar que existe.'
+   *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
    *     parameters:
-   *       - in: path
-   *         name: id
-   *         required: true
-   *         schema: { type: string }
+   *       - $ref: '#/components/parameters/ReactionId'
    *     responses:
-   *       200: { description: Reacción }
-   *       401: { $ref: '#/components/responses/Unauthorized' }
-   *       404: { $ref: '#/components/responses/NotFound' }
-   *   put:
-   *     tags: [Reactions]
-   *     summary: Las reacciones no se pueden editar
-   *     security: [{ bearerAuth: [] }]
-   *     responses:
-   *       405: { description: Método no permitido }
-   *   patch:
-   *     tags: [Reactions]
-   *     summary: Las reacciones no se pueden editar
-   *     security: [{ bearerAuth: [] }]
-   *     responses:
-   *       405: { description: Método no permitido }
-   *   delete:
-   *     tags: [Reactions]
-   *     summary: Quitar un like
-   *     security: [{ bearerAuth: [] }]
-   *     responses:
-   *       200: { description: Reacción eliminada }
+   *       200:
+   *         description: La reacción
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/Reaction' }
+   *       400: { $ref: '#/components/responses/ValidationError' }
    *       401: { $ref: '#/components/responses/Unauthorized' }
    *       404: { $ref: '#/components/responses/NotFound' }
    */
   .get(requireAuth, reactionOwnerOrAdmin, validate({ params: idParams }), getReactionById)
+  /**
+   * @openapi
+   * /reactions/{id}:
+   *   put:
+   *     tags: [Reactions]
+   *     summary: No disponible, las reacciones no se editan
+   *     description: Con sesión. Siempre responde 405; para cambiar una reacción hay que eliminarla y crear otra.
+   *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+   *     parameters:
+   *       - $ref: '#/components/parameters/ReactionId'
+   *     responses:
+   *       400: { $ref: '#/components/responses/ValidationError' }
+   *       401: { $ref: '#/components/responses/Unauthorized' }
+   *       405: { $ref: '#/components/responses/MethodNotAllowed' }
+   */
   .put(requireAuth, validate({ params: idParams }), updateReaction)
+  /**
+   * @openapi
+   * /reactions/{id}:
+   *   patch:
+   *     tags: [Reactions]
+   *     summary: No disponible, las reacciones no se editan
+   *     description: Con sesión. Siempre responde 405; para cambiar una reacción hay que eliminarla y crear otra.
+   *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+   *     parameters:
+   *       - $ref: '#/components/parameters/ReactionId'
+   *     responses:
+   *       400: { $ref: '#/components/responses/ValidationError' }
+   *       401: { $ref: '#/components/responses/Unauthorized' }
+   *       405: { $ref: '#/components/responses/MethodNotAllowed' }
+   */
   .patch(requireAuth, validate({ params: idParams }), patchReaction)
+  /**
+   * @openapi
+   * /reactions/{id}:
+   *   delete:
+   *     tags: [Reactions]
+   *     summary: Quita un me gusta
+   *     description: >-
+   *       Solo **su dueño** (el admin tampoco puede). Una reacción ajena responde 404, para no revelar que existe.
+   *       Resta 1 a `likesCount` del video.
+   *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+   *     parameters:
+   *       - $ref: '#/components/parameters/ReactionId'
+   *     responses:
+   *       200:
+   *         description: Reacción eliminada
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/Message' }
+   *             example: { message: 'Reacción eliminada correctamente' }
+   *       400: { $ref: '#/components/responses/ValidationError' }
+   *       401: { $ref: '#/components/responses/Unauthorized' }
+   *       404: { $ref: '#/components/responses/NotFound' }
+   */
   .delete(requireAuth, reactionOwner, validate({ params: idParams }), deleteReaction);
 
 export default router;

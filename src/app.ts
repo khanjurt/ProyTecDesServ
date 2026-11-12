@@ -12,7 +12,7 @@ import { configurePassport } from "./config/passport.js";
 import { optionalAuth } from "./middleware/auth.middleware.js";
 import { httpLogger, bindRequestContext } from "./config/logger.js";
 import swaggerUi from "swagger-ui-express";
-import { swaggerSpec } from "./docs/swagger.js";
+import { swaggerSpec } from "./config/swagger.config.js";
 
 const app = express();
 
@@ -60,9 +60,14 @@ app.use(optionalAuth);
 app.get("/docs/openapi.json", (_req, res) => {
   res.json(swaggerSpec);
 });
-app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
-  customSiteTitle: "VideoHub API - Swagger",
-}));
+app.use(
+  "/docs",
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec, {
+    customSiteTitle: "VideoHub API",
+    swaggerOptions: { persistAuthorization: true },
+  }),
+);
 
 app.use("/api", apiRoutes);
 app.use("/", viewRoutes);

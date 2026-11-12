@@ -39,21 +39,23 @@ const requireGoogleConfigured = (_req: Request, _res: Response, next: NextFuncti
  * /auth/register:
  *   post:
  *     tags: [Auth]
- *     summary: Registrar un usuario
+ *     summary: Crea una cuenta con correo y contraseña
+ *     description: >-
+ *       Público. Crea un usuario con rol `user` y `emailVerified: false`, y le envía el correo de verificación
+ *       (el enlace expira según `VERIFY_TOKEN_TTL`, 24 h por defecto). Si el correo no sale, la cuenta se crea igual
+ *       y el usuario puede pedir otro con `POST /auth/resend-verification`.
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
- *           schema:
- *             type: object
- *             required: [username, email, password]
- *             properties:
- *               username: { type: string, minLength: 3, maxLength: 30, example: nuevo_usuario }
- *               email: { type: string, format: email, example: nuevo@example.com }
- *               password: { type: string, minLength: 8, maxLength: 72, example: Password123! }
+ *           schema: { $ref: '#/components/schemas/RegisterInput' }
  *     responses:
- *       201: { description: Usuario creado, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
- *       400: { $ref: '#/components/responses/BadRequest' }
+ *       201:
+ *         description: Cuenta creada (sin contraseña en la respuesta)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/User' }
+ *       400: { $ref: '#/components/responses/ValidationError' }
  *       409: { $ref: '#/components/responses/Conflict' }
  */
 router.post("/register", validate({ body: registerBody }), register);
@@ -62,21 +64,33 @@ router.post("/register", validate({ body: registerBody }), register);
  * /auth/login:
  *   post:
  *     tags: [Auth]
- *     summary: Iniciar sesión con correo y contraseña
+ *     summary: Inicia sesión y devuelve el JWT
+ *     description: >-
+ *       Público. Devuelve el token para el botón **Authorize** y además deja la cookie de sesión `token` (httpOnly).
+ *       Un usuario sin verificar sí puede iniciar sesión. Usuarios del seed: `admin@videohub.com` / `Admin123!`,
+ *       `maria@videohub.com` / `Usuario123!` y `sin_verificar@videohub.com` / `Usuario123!`.
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
- *           schema:
- *             type: object
- *             required: [email, password]
- *             properties:
- *               email: { type: string, format: email, example: admin@videohub.com }
- *               password: { type: string, example: Admin123! }
+ *           schema: { $ref: '#/components/schemas/LoginInput' }
  *     responses:
- *       200: { description: Sesión iniciada, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
- *       400: { $ref: '#/components/responses/BadRequest' }
- *       401: { $ref: '#/components/responses/Unauthorized' }
+ *       200:
+ *         description: Sesión iniciada
+ *         headers:
+ *           Set-Cookie:
+ *             description: Cookie httpOnly `token` con el mismo JWT
+ *             schema: { type: string }
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/LoginResponse' }
+ *       400: { $ref: '#/components/responses/ValidationError' }
+ *       401:
+ *         description: Correo o contraseña incorrectos (también si la cuenta solo entra con Google)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Error' }
+ *             example: { error: { message: 'Correo o contraseña incorrectos' } }
  */
 router.post("/login", validate({ body: loginBody }), login);
 
@@ -86,30 +100,46 @@ router.post("/login", validate({ body: loginBody }), login);
  * /auth/verify-email:
  *   post:
  *     tags: [Auth]
- *     summary: Verificar correo electrónico
+ *     summary: Verifica el correo con el token del enlace
+ *     description: Público. El token es de un solo uso. Después de usarlo, `GET /auth/me` muestra `emailVerified` en `true`.
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
- *           schema:
- *             type: object
- *             required: [token]
- *             properties:
- *               token: { type: string }
+ *           schema: { $ref: '#/components/schemas/TokenInput' }
  *     responses:
- *       200: { description: Correo verificado }
- *       400: { $ref: '#/components/responses/BadRequest' }
+ *       200:
+ *         description: Correo verificado
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/VerifyEmailResponse' }
+ *       400: { $ref: '#/components/responses/InvalidToken' }
+ *       404: { $ref: '#/components/responses/NotFound' }
  *   get:
  *     tags: [Auth]
- *     summary: Verificar correo desde el enlace recibido
+ *     summary: Verifica el correo desde el enlace del correo
+ *     description: >-
+ *       Público. Es la ruta del enlace que llega por correo. Si la abre un navegador (`Accept: text/html`), verifica
+ *       y redirige a `/login?verified=true`; desde Try it out o Postman responde JSON.
  *     parameters:
  *       - in: query
  *         name: token
  *         required: true
- *         schema: { type: string }
+ *         description: El valor de `token=` del enlace del correo
+ *         schema: { type: string, minLength: 1, example: '3f9a8c1e5b7d2a4f6e8c0b1d3a5f7e9c2b4d6f8a0c1e3b5d7f9a2c4e6b8d0f1a' }
  *     responses:
- *       200: { description: Correo verificado }
- *       400: { $ref: '#/components/responses/BadRequest' }
+ *       200:
+ *         description: Correo verificado
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/VerifyEmailResponse' }
+ *       302:
+ *         description: Solo desde un navegador. Redirige a `/login?verified=true`
+ *         headers:
+ *           Location:
+ *             schema: { type: string, example: '/login?verified=true' }
+ *       400: { $ref: '#/components/responses/InvalidToken' }
+ *       404: { $ref: '#/components/responses/NotFound' }
  */
 router.post("/verify-email", validate({ body: verifyEmailBody }), verifyEmail);
 router.get("/verify-email", validate({ query: verifyEmailQuery }), verifyEmail);
@@ -120,19 +150,25 @@ router.get("/verify-email", validate({ query: verifyEmailQuery }), verifyEmail);
  * /auth/forgot-password:
  *   post:
  *     tags: [Auth]
- *     summary: Solicitar recuperación de contraseña
+ *     summary: Pide el enlace para restablecer la contraseña
+ *     description: >-
+ *       Público. Responde siempre lo mismo, exista o no el correo, para no revelar qué correos tienen cuenta.
+ *       Si existe, invalida los enlaces anteriores y envía uno nuevo a `APP_URL/reset-password?token=...`
+ *       (expira según `RESET_TOKEN_TTL`, 1 h por defecto). Las cuentas que solo entran con Google también lo reciben
+ *       y así pueden crear una contraseña.
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
- *           schema:
- *             type: object
- *             required: [email]
- *             properties:
- *               email: { type: string, format: email }
+ *           schema: { $ref: '#/components/schemas/ForgotPasswordInput' }
  *     responses:
- *       200: { description: Respuesta genérica anti-enumeración }
- *       400: { $ref: '#/components/responses/BadRequest' }
+ *       200:
+ *         description: Mismo mensaje para cualquier correo bien escrito
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Message' }
+ *             example: { message: 'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña' }
+ *       400: { $ref: '#/components/responses/ValidationError' }
  */
 router.post("/forgot-password", validate({ body: forgotPasswordBody }), forgotPassword);
 /**
@@ -140,20 +176,29 @@ router.post("/forgot-password", validate({ body: forgotPasswordBody }), forgotPa
  * /auth/reset-password:
  *   post:
  *     tags: [Auth]
- *     summary: Restablecer contraseña con token
+ *     summary: Cambia la contraseña con el token del enlace
+ *     description: >-
+ *       Público. Valida la contraseña con las mismas reglas que el registro y la guarda con bcrypt. El token es de un
+ *       solo uso; después, la contraseña anterior ya no sirve para iniciar sesión.
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
- *           schema:
- *             type: object
- *             required: [token, password]
- *             properties:
- *               token: { type: string }
- *               password: { type: string, minLength: 8, maxLength: 72 }
+ *           schema: { $ref: '#/components/schemas/ResetPasswordInput' }
  *     responses:
- *       200: { description: Contraseña actualizada }
- *       400: { $ref: '#/components/responses/BadRequest' }
+ *       200:
+ *         description: Contraseña actualizada
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Message' }
+ *             example: { message: 'Contraseña actualizada exitosamente' }
+ *       400:
+ *         description: Datos inválidos, o el token es inválido, expiró o ya se usó
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Error' }
+ *             example: { error: { message: 'Token de recuperación inválido, expirado o ya utilizado' } }
+ *       404: { $ref: '#/components/responses/NotFound' }
  */
 router.post("/reset-password", validate({ body: resetPasswordBody }), resetPassword);
 
@@ -163,10 +208,15 @@ router.post("/reset-password", validate({ body: resetPasswordBody }), resetPassw
  * /auth/me:
  *   get:
  *     tags: [Auth]
- *     summary: Obtener el usuario de la sesión actual
- *     security: [{ bearerAuth: [] }]
+ *     summary: Usuario de la sesión actual
+ *     description: Con sesión. Incluye `emailVerified`.
+ *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
  *     responses:
- *       200: { description: Usuario autenticado, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+ *       200:
+ *         description: El usuario con sesión iniciada
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/User' }
  *       401: { $ref: '#/components/responses/Unauthorized' }
  */
 router.get("/me", requireAuth, me);
@@ -175,10 +225,16 @@ router.get("/me", requireAuth, me);
  * /auth/logout:
  *   post:
  *     tags: [Auth]
- *     summary: Cerrar sesión
- *     security: [{ bearerAuth: [] }]
+ *     summary: Cierra la sesión (borra la cookie)
+ *     description: Con sesión. Borra la cookie `token`. Un JWT ya copiado sigue siendo válido hasta que expira.
+ *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
  *     responses:
- *       200: { description: Sesión cerrada }
+ *       200:
+ *         description: Sesión cerrada
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Message' }
+ *             example: { message: 'Sesión cerrada correctamente' }
  *       401: { $ref: '#/components/responses/Unauthorized' }
  */
 router.post("/logout", requireAuth, logout);
@@ -187,20 +243,63 @@ router.post("/logout", requireAuth, logout);
  * /auth/resend-verification:
  *   post:
  *     tags: [Auth]
- *     summary: Reenviar correo de verificación
- *     security: [{ bearerAuth: [] }]
+ *     summary: Reenvía el correo de verificación
+ *     description: >-
+ *       Con sesión. Invalida los enlaces anteriores y envía uno nuevo. Si el correo ya está verificado responde
+ *       **200 sin enviar nada** (con `emailVerified: true`).
+ *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
  *     responses:
- *       200: { description: Correo reenviado o cuenta ya verificada }
+ *       200:
+ *         description: Correo reenviado, o aviso de que ya estaba verificado
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ResendVerificationResponse' }
+ *             examples:
+ *               reenviado:
+ *                 summary: Correo sin verificar
+ *                 value: { message: 'Correo de verificación reenviado exitosamente' }
+ *               yaVerificado:
+ *                 summary: Correo ya verificado
+ *                 value: { message: 'El correo ya se encuentra verificado', emailVerified: true }
  *       401: { $ref: '#/components/responses/Unauthorized' }
  */
 router.post("/resend-verification", requireAuth, resendVerification);
 
 // Flujo OAuth 2.0 con Google
+/**
+ * @openapi
+ * /auth/google:
+ *   get:
+ *     tags: [Auth]
+ *     summary: Inicia sesión con Google (abrir en el navegador)
+ *     description: >-
+ *       Público. Redirige a la pantalla de Google, así que no funciona con Try it out: ábrela en otra pestaña
+ *       (`/api/auth/google`). Al volver, el navegador queda con la cookie de sesión y Try it out ya la usa.
+ *     responses:
+ *       302:
+ *         description: Redirige a la pantalla de inicio de sesión de Google
+ *       503: { $ref: '#/components/responses/GoogleNotConfigured' }
+ */
 router.get(
   "/google", 
   requireGoogleConfigured, 
   passport.authenticate("google", { scope: ["profile", "email"], session: false })
 );
+/**
+ * @openapi
+ * /auth/google/callback:
+ *   get:
+ *     tags: [Auth]
+ *     summary: Regreso de Google (lo llama Google, no el cliente)
+ *     description: >-
+ *       Público. Google redirige aquí después del login. Si sale bien, deja la cookie de sesión y redirige a
+ *       `/profile`; si falla, a `/login?error=oauth`. La cuenta queda verificada si Google marca el correo como
+ *       verificado.
+ *     responses:
+ *       302:
+ *         description: Redirige a `/profile` (éxito) o a `/login?error=oauth` (error)
+ *       503: { $ref: '#/components/responses/GoogleNotConfigured' }
+ */
 router.get(
   "/google/callback",
   requireGoogleConfigured,
