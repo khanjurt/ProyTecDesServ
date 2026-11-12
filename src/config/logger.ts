@@ -143,7 +143,8 @@ export function getRequestId(): string | undefined {
 
 // Solo se acepta un X-Request-Id con caracteres seguros
 const VALID_REQUEST_ID = /^[A-Za-z0-9._:-]{1,128}$/;
-const STATIC_ASSET = /^\/(?:css|js|img|images|fonts)\/|^\/favicon\.ico/;
+// Los recursos estáticos de Swagger UI se registran en debug para no llenar el log.
+const STATIC_ASSET = /^\/(?:css|js|img|images|fonts)\/|^\/favicon\.ico|^\/docs\/.+\.(?:css|js|png|map)$/;
 
 function genReqId(req: IncomingMessage, res: ServerResponse): string {
   const header = req.headers["x-request-id"];

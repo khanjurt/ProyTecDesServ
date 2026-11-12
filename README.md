@@ -38,6 +38,7 @@ El proyecto es un **monorepo**: en un mismo repositorio viven la **API REST** (`
 | **Nodemailer** | Servicio de envío de correos electrónicos y plantillas transaccionales (Entrega 3). |
 | **pino** + **pino-http** | Logger único del proyecto: niveles, una línea por petición, id de petición y redacción de datos sensibles. |
 | **pino-pretty** (desarrollo) | Formato legible de los logs en la terminal. |
+| **swagger-jsdoc** + **swagger-ui-express** | Generan la especificación OpenAPI 3 desde comentarios `@openapi` en las rutas y la sirven en `/docs`. |
 
 `jsonwebtoken` se usa para la autenticación de la entrega 2. `multer` queda reservado para la subida de archivos.
 
@@ -119,8 +120,30 @@ npm run build && npm start
 
 - Vistas: <http://localhost:3000>
 - API: <http://localhost:3000/api>
+- Swagger UI: <http://localhost:3000/docs>
+- OpenAPI JSON: <http://localhost:3000/docs/openapi.json>
 
 Si no puede conectarse a MongoDB, el servidor muestra un mensaje claro y termina el proceso.
+
+## Documentación OpenAPI (Swagger)
+
+La API REST está documentada con OpenAPI 3.0.3. Después de arrancar el servidor, abre <http://localhost:3000/docs> para explorar y probar los endpoints desde Swagger UI. La especificación en JSON está disponible en <http://localhost:3000/docs/openapi.json> y puede importarse en Postman u otras herramientas compatibles.
+
+Las rutas de negocio se publican bajo `/api`, pero en la documentación aparecen sin ese prefijo porque el servidor OpenAPI ya está configurado con `http://localhost:3000/api`. Para probar endpoints protegidos, usa el botón **Authorize** e introduce únicamente el JWT obtenido desde `POST /api/auth/login`. Swagger conserva la autorización al recargar la página.
+
+### Probar rutas protegidas desde `/docs`
+
+1. Abre **Auth → `POST /auth/login`**, selecciona **Try it out** y ejecuta el ejemplo con `admin@videohub.com` y `Admin123!`.
+2. Copia el campo `token` de la respuesta, sin comillas.
+3. Selecciona **Authorize**, pega el token en `bearerAuth` sin escribir `Bearer`, y confirma.
+
+El login también establece la cookie de sesión `token`; como Swagger se sirve desde el mismo servidor, el navegador puede enviarla automáticamente. Para probar Google, abre directamente `http://localhost:3000/api/auth/google`, ya que el flujo OAuth redirige fuera de Swagger UI.
+
+### Organización de la documentación
+
+- `src/config/swagger.config.ts` contiene la configuración general, esquemas, respuestas reutilizables, seguridad y parámetros comunes.
+- Cada endpoint se documenta con un comentario `@openapi` en `src/routes/*.routes.ts`.
+- `swagger-jsdoc` busca comentarios en las rutas fuente y compiladas, por lo que funciona con `npm run dev` y con `npm run build && npm start`.
 
 ## Autenticación y sesión
 
