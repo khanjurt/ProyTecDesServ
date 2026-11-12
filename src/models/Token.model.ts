@@ -13,11 +13,11 @@ export interface IToken extends Document {
 
 const TokenSchema = new Schema<IToken>(
   {
+    //elimine index: true ya que unique crea el indice para buscar por hash
     tokenHash: {
       type: String,
       required: true,
       unique: true,
-      index: true,
     },
     userId: {
       type: Schema.Types.ObjectId,
@@ -31,10 +31,11 @@ const TokenSchema = new Schema<IToken>(
       required: true,
       index: true,
     },
+    // elimine index:true por que el indice de expiresAt es el TTL de abajo
+    // dejar ambos genera dos indices expiresAt_1 los dos con opciones distintas y MongoDb rechaza el segundo
     expiresAt: {
       type: Date,
       required: true,
-      index: true,
     },
     usedAt: {
       type: Date,
