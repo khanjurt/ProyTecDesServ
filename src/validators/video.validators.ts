@@ -6,9 +6,14 @@ import { objectId, urlHttp } from "./common";
 // "" se tratan como sin filtro
 const vacioComoUndefined = (valor: unknown) => (valor === "" ? undefined : valor);
 
+// sort y page vienen de enlaces y del selector de la página; si alguien los escribe mal en la URL
+// se usa el valor por defecto en lugar de mostrar una página de error.
+export const ORDENES_LISTADO = ["recent", "oldest", "views", "views_asc"] as const;
 export const viewVideosQuery = z.object({
     search: z.preprocess(vacioComoUndefined, z.string().trim().max(100, "Máximo 100 caracteres").optional()),
     category: z.preprocess(vacioComoUndefined, objectId.optional()),
+    sort: z.preprocess(vacioComoUndefined, z.enum(ORDENES_LISTADO).default("recent")).catch("recent"),
+    page: z.coerce.number().int().min(1).default(1).catch(1),
   }).strict();
 
 const videoFields = {
