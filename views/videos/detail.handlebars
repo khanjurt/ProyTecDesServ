@@ -1,8 +1,8 @@
-<div class="detalle-pagina">
+<div class="detalle-pagina" id="detalle-video" data-video-id="{{video._id}}" data-login-url="{{loginUrl}}">
 
   <article class="detalle">
     <div class="reproductor-marco">
-      <video id="reproductor" controls preload="metadata" {{#if video.thumbnailUrl}}poster="{{video.thumbnailUrl}}"{{/if}} src="{{video.videoUrl}}">
+      <video id="reproductor" data-video-id="{{video._id}}" controls preload="metadata" {{#if video.thumbnailUrl}}poster="{{video.thumbnailUrl}}"{{/if}} src="{{video.videoUrl}}">
         Tu navegador no puede reproducir este video.
       </video>
     </div>
@@ -13,20 +13,31 @@
       <div class="autor">
         <span class="avatar" aria-hidden="true">{{video.author.username}}</span>
         <div>
-          <strong>{{video.author.username}}</strong>
+          <a class="enlace-autor" href="/users/{{video.author.userId}}"><strong>{{video.author.username}}</strong></a>
           <span class="meta">Publicado el {{fecha video.publishedAt}}</span>
         </div>
       </div>
 
-      <!-- Maqueta el boton cambia de aspecto con CSS, pero aún no guarda nada -->
       <div class="acciones">
-        <input class="like-check" type="checkbox" id="like-video">
-        <label class="boton-like" for="like-video">
-          <span class="corazon" aria-hidden="true"></span>
-          <span>Me gusta</span>
-          <span class="conteo">{{video.likesCount}}</span>
-        </label>
-        <button class="boton-contorno" type="button">↗ Compartir</button>
+        {{#if user}}
+          {{!-- data-reaction-id es el id de mi "me gusta" (vacío si no le he dado); sirve para quitarlo --}}
+          <button class="boton-like" type="button" id="like-video" aria-pressed="{{#if miReaccionId}}true{{else}}false{{/if}}" data-reaction-id="{{miReaccionId}}">
+            <span class="corazon" aria-hidden="true"></span>
+            <span>Me gusta</span>
+            <span class="conteo" id="like-video-conteo">{{video.likesCount}}</span>
+          </button>
+        {{else}}
+          <a class="boton-like" href="{{loginUrl}}" title="Inicia sesión para dar me gusta">
+            <span class="corazon" aria-hidden="true"></span>
+            <span>Me gusta</span>
+            <span class="conteo">{{video.likesCount}}</span>
+          </a>
+        {{/if}}
+        <button class="boton-contorno" type="button" id="compartir">↗ Compartir</button>
+        {{#if puedeEditar}}
+          <button class="boton-contorno" type="button" id="editar-video">Editar</button>
+          <button class="boton-peligro" type="button" id="eliminar-video">Eliminar</button>
+        {{/if}}
       </div>
     </div>
 
@@ -36,36 +47,74 @@
         <a class="etiqueta" href="/videos?category={{video.category.categoryId}}">{{video.category.name}}</a>
       </p>
       {{#if video.description}}
-        <p>{{video.description}}</p>
+        <p class="detalle-texto">{{video.description}}</p>
       {{else}}
         <p class="vacio">Este video no tiene descripción.</p>
       {{/if}}
     </div>
   </article>
 
-  <section class="comentarios-seccion" id="comentarios">
+  {{#if puedeEditar}}
+    {{!-- Edición del video: solo la ven el autor y el admin (el API vuelve a revisar el permiso) --}}
+    <dialog class="dialogo dialogo-ancho" id="dialogo-editar-video" aria-labelledby="dialogo-editar-video-titulo">
+      <form id="form-editar-video" method="dialog" novalidate>
+        <h2 id="dialogo-editar-video-titulo">Editar video</h2>
+        <div class="campo">
+          <label for="ev-title">Título</label>
+          <input id="ev-title" name="title" type="text" required maxlength="150" value="{{video.title}}">
+        </div>
+        <div class="campo">
+          <label for="ev-description">Descripción <span class="meta">(opcional)</span></label>
+          <textarea id="ev-description" name="description" rows="4" maxlength="2000">{{video.description}}</textarea>
+        </div>
+        <div class="campo">
+          <label for="ev-categoryId">Categoría</label>
+          <select id="ev-categoryId" name="categoryId" required>
+            {{#each categorias}}
+              <option value="{{_id}}"{{#if (igual _id ../video.category.categoryId)}} selected{{/if}}>{{name}}</option>
+            {{/each}}
+          </select>
+        </div>
+        <div class="campo">
+          <label for="ev-videoUrl">URL del video</label>
+          <input id="ev-videoUrl" name="videoUrl" type="url" required value="{{video.videoUrl}}">
+        </div>
+        <div class="campo">
+          <label for="ev-thumbnailUrl">URL de la miniatura <span class="meta">(opcional)</span></label>
+          <input id="ev-thumbnailUrl" name="thumbnailUrl" type="url" value="{{video.thumbnailUrl}}" aria-describedby="ev-thumbnailUrl-ayuda">
+          <small class="ayuda" id="ev-thumbnailUrl-ayuda">Si la dejas vacía se conserva la miniatura actual.</small>
+        </div>
+        <div class="dialogo-botones">
+          <button class="boton-texto" type="button" value="cancelar" data-cerrar>Cancelar</button>
+          <button class="boton-principal" type="submit">Guardar cambios</button>
+        </div>
+      </form>
+    </dialog>
+  {{/if}}
+
+  <section class="comentarios-seccion" id="comentarios" aria-labelledby="comentarios-titulo">
     <header class="comentarios-cabecera">
-      <h2>Comentarios <span class="contador">{{comentarios.length}}</span></h2>
+      <h2 id="comentarios-titulo">Comentarios <span class="contador" id="comentarios-total">{{totalComentarios}}</span></h2>
       <label class="orden">Ordenar por
-        <select name="orden">
-          <option>Más recientes</option>
-          <option>Más gustados</option>
+        <select id="comentarios-orden">
+          <option value="recent">Más recientes</option>
+          <option value="oldest">Más antiguos</option>
+          <option value="likes">Más gustados</option>
         </select>
       </label>
     </header>
 
-    <!-- Nuevo comentario (maqueta, no tiene funcionalidad, se implementara a futuro) -->
     {{#if user}}
-      <form class="comentar" action="#comentarios" method="get">
+      <form class="comentar" id="form-comentar" novalidate>
         <span class="avatar" aria-hidden="true">{{user.username}}</span>
         <div class="comentar-campo">
           <label class="solo-lectores" for="nuevo-comentario">Escribe un comentario</label>
-          <textarea id="nuevo-comentario" name="content" rows="2" maxlength="1000" placeholder="Agrega un comentario público…"></textarea>
+          <textarea id="nuevo-comentario" name="content" rows="2" maxlength="1000" required placeholder="Agrega un comentario público…"></textarea>
           <div class="comentar-pie">
             <small class="ayuda">Máximo 1000 caracteres.</small>
             <div class="comentar-botones">
               <button class="boton-texto" type="reset">Cancelar</button>
-              <button class="boton-principal" type="button">Comentar</button>
+              <button class="boton-principal" type="submit">Comentar</button>
             </div>
           </div>
         </div>
@@ -77,55 +126,18 @@
           <p class="meta">Inicia sesión para comentar y dar me gusta.</p>
         </div>
         <div class="comentar-botones">
-          <a class="boton-principal" href="/login">Iniciar sesión</a>
-          <a class="boton-contorno" href="/register">Crear cuenta</a>
+          <a class="boton-principal" href="{{loginUrl}}">Iniciar sesión</a>
+          <a class="boton-contorno" href="{{registerUrl}}">Crear cuenta</a>
         </div>
       </div>
     {{/if}}
 
-    {{#if comentarios.length}}
-      <ul class="comentarios">
-        {{#each comentarios}}
-          <li class="comentario">
-            <span class="avatar avatar-sm" aria-hidden="true">{{author.username}}</span>
-            <div class="comentario-cuerpo">
-              <p class="comentario-cabecera"><strong>{{author.username}}</strong> <span class="meta">{{fecha createdAt}}</span></p>
-              <p class="comentario-texto">{{content}}</p>
-              <div class="comentario-acciones">
-                <input class="like-check" type="checkbox" id="like-comentario-{{@index}}">
-                <label class="boton-like boton-like-mini" for="like-comentario-{{@index}}">
-                  <span class="corazon" aria-hidden="true"></span>
-                  <span>Me gusta</span>
-                </label>
-                <button class="boton-texto" type="button">Responder</button>
-              </div>
-            </div>
-          </li>
-        {{/each}}
-      </ul>
-    {{else}}
-      <div class="vacio-caja">
-        <p class="vacio-titulo">Aún no hay comentarios</p>
-        <p>Sé la primera persona en comentar este video.</p>
-      </div>
-    {{/if}}
+    {{!-- La lista la llena public/js/paginas/detalle-video.js con GET /api/comments --}}
+    <p class="meta" id="comentarios-estado">Cargando comentarios…</p>
+    <ul class="comentarios" id="comentarios-lista"></ul>
   </section>
 
   <p><a href="/videos">← Volver al listado</a></p>
 </div>
 
-<script>
-  // Registra una reproducción en la API la primera vez que se da play
-  (function () {
-    var reproductor = document.getElementById("reproductor");
-    var contado = false;
-    reproductor.addEventListener("play", function () {
-      if (contado) return;
-      contado = true;
-      fetch("/api/videos/{{video._id}}/views", { method: "POST" })
-        .then(function (r) { return r.json(); })
-        .then(function (v) { if (v && v.views !== undefined) document.getElementById("vistas").textContent = v.views; })
-        .catch(function () {});
-    });
-  })();
-</script>
+<script type="module" src="/js/paginas/detalle-video.js"></script>

@@ -1,0 +1,51 @@
+{{!-- Perfil público de un usuario (/users/:id). No muestra el correo; las acciones de la cuenta están en /profile. --}}
+<div class="perfil-pagina">
+
+  <section class="perfil-cabecera" aria-labelledby="perfil-publico-nombre">
+    <div class="perfil-portada" aria-hidden="true"></div>
+    <div class="perfil-info">
+      {{#if perfil.profileImage}}
+        <img class="avatar avatar-xl" src="{{perfil.profileImage}}" alt="Foto de perfil de {{perfil.username}}">
+      {{else}}
+        <span class="avatar avatar-xl" aria-hidden="true">{{perfil.username}}</span>
+      {{/if}}
+
+      <div class="perfil-datos">
+        <h1 id="perfil-publico-nombre">
+          {{perfil.username}}
+          {{#if (igual perfil.role "admin")}}<span class="etiqueta etiqueta-admin">Administrador</span>{{/if}}
+        </h1>
+        {{#if perfil.description}}
+          <p class="perfil-bio">{{perfil.description}}</p>
+        {{else}}
+          <p class="vacio">Este usuario todavía no escribe una descripción.</p>
+        {{/if}}
+      </div>
+    </div>
+
+    <dl class="perfil-stats">
+      <div><dt>Videos publicados</dt><dd>{{videos.length}}</dd></div>
+      <div><dt>Vistas totales</dt><dd>{{totales.vistas}}</dd></div>
+      <div><dt>Me gusta recibidos</dt><dd>{{totales.meGusta}}</dd></div>
+      <div><dt>Miembro desde</dt><dd>{{fecha perfil.createdAt}}</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel perfil-publico-videos" aria-labelledby="perfil-publico-videos-titulo">
+    <h2 id="perfil-publico-videos-titulo">Videos de {{perfil.username}} <span class="contador">{{videos.length}}</span></h2>
+    {{#if videos.length}}
+      <div class="rejilla">
+        {{#each videos}}
+          {{> video-card}}
+        {{/each}}
+      </div>
+    {{else}}
+      <div class="vacio-caja">
+        <p class="vacio-titulo">{{perfil.username}} todavía no ha publicado videos</p>
+        <p><a href="/videos">Explorar otros videos</a></p>
+      </div>
+    {{/if}}
+  </section>
+
+  <p><a href="/videos">← Volver al listado</a></p>
+</div>

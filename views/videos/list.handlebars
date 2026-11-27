@@ -1,18 +1,38 @@
 <h1>Videos</h1>
 
-<form class="filtros" action="/videos" method="get">
-  <input type="search" name="search" value="{{search}}" placeholder="Título del video" maxlength="100">
-  <select name="category">
+{{!-- Al filtrar u ordenar se vuelve a la página 1 (el formulario no manda page). No necesita JavaScript. --}}
+<form class="filtros" id="filtros-videos" action="/videos" method="get" role="search" aria-label="Filtrar videos">
+  <label class="solo-lectores" for="filtro-search">Buscar por título</label>
+  <input id="filtro-search" type="search" name="search" value="{{search}}" placeholder="Título del video" maxlength="100">
+
+  <label class="solo-lectores" for="filtro-category">Categoría</label>
+  <select id="filtro-category" name="category">
     <option value="">Todas las categorías</option>
     {{#each categorias}}
       <option value="{{_id}}" {{#if (igual _id ../category)}}selected{{/if}}>{{name}}</option>
     {{/each}}
   </select>
+
+  <label class="orden" for="filtro-sort">Ordenar por
+    <select id="filtro-sort" name="sort">
+      <option value="recent"{{#if (igual sort "recent")}} selected{{/if}}>Más recientes</option>
+      <option value="oldest"{{#if (igual sort "oldest")}} selected{{/if}}>Más antiguos</option>
+      <option value="views"{{#if (igual sort "views")}} selected{{/if}}>Más vistos</option>
+      <option value="views_asc"{{#if (igual sort "views_asc")}} selected{{/if}}>Menos vistos</option>
+    </select>
+  </label>
+
   <button type="submit">Filtrar</button>
-  <a href="/videos">Limpiar</a>
+  {{#if hayFiltros}}<a href="/videos">Limpiar filtros</a>{{/if}}
 </form>
 
-<p class="meta">{{total}} resultado(s)</p>
+<p class="meta" id="resultados">
+  {{#if videos.length}}
+    Mostrando {{desde}}–{{hasta}} de {{plural total "video" "videos"}}
+  {{else}}
+    0 videos
+  {{/if}}
+</p>
 
 {{#if videos.length}}
   <div class="rejilla">
@@ -21,5 +41,21 @@
     {{/each}}
   </div>
 {{else}}
-  <p class="vacio">No se encontraron videos con esos criterios.</p>
+  <div class="vacio-caja">
+    <p class="vacio-titulo">No se encontraron videos</p>
+    {{#if hayFiltros}}
+      <p>Prueba con otro título u otra categoría.</p>
+      <a class="boton-contorno" href="/videos">Ver todos los videos</a>
+    {{else}}
+      <p>Todavía no hay videos publicados.</p>
+    {{/if}}
+  </div>
+{{/if}}
+
+{{#if paginas}}
+  <nav class="paginacion" aria-label="Páginas de resultados">
+    {{#if anterior}}<a class="paginacion-paso" href="{{anterior}}">← Anterior</a>{{/if}}
+    <span class="meta">Página {{pagina}} de {{paginas}}</span>
+    {{#if siguiente}}<a class="paginacion-paso" href="{{siguiente}}">Siguiente →</a>{{/if}}
+  </nav>
 {{/if}}
