@@ -1,13 +1,13 @@
 import type { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import { UserModel } from "../models/User.model";
-import { CategoryModel } from "../models/Category.model";
 import { VideoModel } from "../models/Video.model";
 import { CommentModel } from "../models/Comment.model";
-import { ReactionModel } from "../models/Reaction.model";
 import { TokenModel } from "../models/Token.model";
+import { NotificationModel } from "../models/Notification.model";
 import { AppError } from "../middleware/error.middleware";
 import { clearSessionCookie } from "../config/session.js";
+import * as userService from "../services/user.service";
 import { getLogger } from "../config/logger.js";
 
 const SALT_ROUNDS = 10;
@@ -67,6 +67,7 @@ export const updateUser = async (req: Request, res: Response) => {
   if (changes.username) {
     await VideoModel.updateMany({ "author.userId": user._id }, { "author.username": user.username });
     await CommentModel.updateMany({ "author.userId": user._id }, { "author.username": user.username });
+    await NotificationModel.updateMany({ "actor.userId": user._id }, { "actor.username": user.username });
   }
   res.json(user);
 };
@@ -82,27 +83,9 @@ export const changeUserRole = async (req: Request, res: Response) => {
   res.json(user);
 };
 
+// El borrado en cascada y el 409 por categorías creadas viven en user.service
 export const deleteUser = async (req: Request, res: Response) => {
-  const user = await UserModel.findById(req.params.id);
-  if (!user) throw new AppError(404, "Usuario no encontrado");
-  
-  const categories = await CategoryModel.countDocuments({ createdBy: user._id });
-  if (categories > 0) {
-    throw new AppError(409, `No se puede eliminar el usuario: creó ${categories} categoría(s). Elimina esas categorías primero`);
-  }
-
-  const videoIds = await VideoModel.find({ "author.userId": user._id }).distinct("_id");
-  const likedVideoIds = await ReactionModel.find({ user: user._id }).distinct("video");
-
-  await VideoModel.updateMany(
-    { _id: { $in: likedVideoIds }, likesCount: { $gt: 0 } },
-    { $inc: { likesCount: -1 } },
-    { timestamps: false }
-  );
-  await CommentModel.deleteMany({ $or: [{ video: { $in: videoIds } }, { "author.userId": user._id }] });
-  await ReactionModel.deleteMany({ $or: [{ video: { $in: videoIds } }, { user: user._id }] });
-  await VideoModel.deleteMany({ _id: { $in: videoIds } });
-  await user.deleteOne();
+  const user = await userService.deleteUser(String(req.params.id));
 
   // Si el usuario borro su cuenta, se cierra su sesion
   if (String(req.user?._id) === String(user._id)) clearSessionCookie(res)

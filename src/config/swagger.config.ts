@@ -86,6 +86,7 @@ const definition: swaggerJSDoc.OAS3Definition = {
     { name: "Comments" },
     { name: "Reactions", description: "Me gusta; cada usuario ve solo los suyos" },
     { name: "Categories", description: "Solo el admin las administra" },
+    { name: "Notifications", description: "Notificaciones del usuario con sesión; cada quien ve solo las suyas" },
   ],
   components: {
     securitySchemes: {
@@ -131,10 +132,52 @@ const definition: swaggerJSDoc.OAS3Definition = {
         updatedAt: date,
         __v: { type: "integer" },
       }),
+      VideoViews: { type: "object", required: ["views"], properties: { views: { type: "integer", minimum: 1, example: 1521 } } },
       Pagination: { type: "object", properties: { page: { type: "integer" }, limit: { type: "integer" }, total: { type: "integer" }, pages: { type: "integer" } } },
       VideoList: { type: "object", properties: { data: { type: "array", items: ref("Video") }, pagination: ref("Pagination") } },
       Category: model({ ...categoryFields, createdBy: id, createdAt: date, updatedAt: date, __v: { type: "integer" } }),
-      Comment: model({ video: id, author: ref("AuthorSnapshot"), content: text(1000, "¡Excelente video!"), createdAt: date, updatedAt: date, __v: { type: "integer" } }),
+      Comment: model({
+        video: id,
+        author: ref("AuthorSnapshot"),
+        parent: { ...id, nullable: true, description: "null en un comentario principal; en una respuesta, el comentario respondido" },
+        content: text(1000, "¡Excelente video!"),
+        likesCount: { type: "integer", minimum: 0, example: 3 },
+        likedByMe: { type: "boolean", description: "Solo en los listados y el detalle: si el usuario con sesión le dio me gusta" },
+        createdAt: date,
+        updatedAt: date,
+        __v: { type: "integer" },
+      }),
+      CommentThread: {
+        allOf: [
+          ref("Comment"),
+          {
+            type: "object",
+            properties: { replies: { type: "array", description: "Respuestas, de la más antigua a la más reciente", items: ref("Comment") } },
+          },
+        ],
+      },
+      CommentLikeResult: { type: "object", properties: { liked: { type: "boolean" }, likesCount: { type: "integer", minimum: 0 } } },
+      CommentDeleteResult: { type: "object", properties: { message: { type: "string", example: "Comentario eliminado correctamente" }, deletedReplies: { type: "integer", minimum: 0, example: 2 } } },
+      Notification: model({
+        recipient: id,
+        type: { type: "string", enum: ["video_comment", "comment_reply", "video_like", "comment_like", "welcome"] },
+        actor: { allOf: [ref("AuthorSnapshot")], nullable: true, description: "Quién la generó; null en la bienvenida" },
+        video: { ...id, nullable: true },
+        comment: { ...id, nullable: true },
+        excerpt: { type: "string", description: "Inicio del comentario (hasta 120 caracteres)", example: "¡Excelente video!" },
+        read: { type: "boolean" },
+        createdAt: date,
+        __v: { type: "integer" },
+      }),
+      NotificationList: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { allOf: [ref("Notification"), { type: "object", properties: { videoTitle: { type: "string", nullable: true } } }] } },
+          pagination: ref("Pagination"),
+          unreadCount: { type: "integer", minimum: 0, example: 3 },
+        },
+      },
+      ReadAllResult: { type: "object", properties: { updated: { type: "integer", example: 3 }, unreadCount: { type: "integer", example: 0 } } },
       Reaction: model({ video: id, user: id, type: { type: "string", enum: ["like"] }, createdAt: date, __v: { type: "integer" } }),
 
       // Cuerpos de entrada (mismas reglas que los validadores de zod)
@@ -147,11 +190,18 @@ const definition: swaggerJSDoc.OAS3Definition = {
       TokenInput: input({ token }, ["token"]),
       ForgotPasswordInput: input({ email: email("carlos@videohub.com") }, ["email"]),
       ResetPasswordInput: input({ token, password }, ["token", "password"]),
+      ChangePasswordInput: input(
+        { currentPassword: { type: "string", format: "password", description: "Obligatoria si la cuenta ya tiene contraseña", example: "Usuario123!" }, newPassword: { ...password, example: "NuevaClave456!" } },
+        ["newPassword"]
+      ),
       VideoInput: input(videoFields, ["title", "videoUrl", "categoryId"]),
       VideoPatchInput: partial(videoFields),
       CategoryInput: input(categoryFields, ["name"]),
       CategoryPatchInput: partial(categoryFields),
-      CommentCreateInput: input({ video: id, content: text(1000, "¡Excelente video!", 1) }, ["video", "content"]),
+      CommentCreateInput: input(
+        { video: id, content: text(1000, "¡Excelente video!", 1), parent: { ...id, description: "Opcional: id del comentario principal al que se responde" } },
+        ["video", "content"]
+      ),
       CommentContentInput: input({ content: text(1000, "Comentario editado", 1) }, ["content"]),
       ReactionInput: input({ video: id, type: { type: "string", enum: ["like"], default: "like" } }, ["video"]),
     },
@@ -161,6 +211,7 @@ const definition: swaggerJSDoc.OAS3Definition = {
       CategoryId: idParam("Id de la categoría"),
       CommentId: idParam("Id del comentario"),
       ReactionId: idParam("Id de la reacción"),
+      NotificationId: idParam("Id de la notificación"),
     },
     responses: {
       ValidationError: error("Datos inválidos", "Datos inválidos", { details: [{ field: "email", message: "Debe ser un correo válido" }] }),

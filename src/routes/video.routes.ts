@@ -3,6 +3,7 @@ import {
   getAllVideos,
   createVideo,
   getVideoById,
+  addVideoView,
   updateVideo,
   patchVideo,
   deleteVideo,
@@ -103,7 +104,7 @@ router
    *   get:
    *     tags: [Videos]
    *     summary: Detalle de un video
-   *     description: Público. Cada consulta suma 1 a `views`.
+   *     description: Público. Solo consulta, no suma vistas; las reproducciones se registran con `POST /videos/{id}/views`.
    *     parameters:
    *       - $ref: '#/components/parameters/VideoId'
    *     responses:
@@ -197,5 +198,27 @@ router
    *       404: { $ref: '#/components/responses/NotFound' }
    */
   .delete(requireAuth, videoOwnerOrAdmin, validate({ params: idParams }), deleteVideo);
+
+/**
+ * @openapi
+ * /videos/{id}/views:
+ *   post:
+ *     tags: [Videos]
+ *     summary: Registra una reproducción del video
+ *     description: >-
+ *       Público. Suma 1 a `views` y devuelve el total nuevo. La página del video lo llama la primera vez que
+ *       se da play en cada visita. No cambia `updatedAt`.
+ *     parameters:
+ *       - $ref: '#/components/parameters/VideoId'
+ *     responses:
+ *       200:
+ *         description: Total de reproducciones después de sumar esta
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/VideoViews' }
+ *       400: { $ref: '#/components/responses/ValidationError' }
+ *       404: { $ref: '#/components/responses/NotFound' }
+ */
+router.post("/:id/views", validate({ params: idParams }), addVideoView);
 
 export default router;

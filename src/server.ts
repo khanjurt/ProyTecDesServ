@@ -1,4 +1,5 @@
 import "dotenv/config";
+import http from "node:http";
 import mongoose from "mongoose";
 import { logger } from "./config/logger.js";
 import app from "./app.js";
@@ -42,7 +43,10 @@ async function start() {
     process.exit(1);
   }
 
-  app.listen(port, () => {
+  // Servidor HTTP explícito: Express atiende las peticiones y otros canales (por ejemplo, tiempo real)
+  // se pueden montar sobre este mismo servidor, en el mismo puerto.
+  const server = http.createServer(app);
+  server.listen(port, () => {
     logger.info(
       { port: Number(port), env: process.env.NODE_ENV || "development", logLevel: logger.level },
       `VideoHub disponible en http://localhost:${port} (API en /api)`

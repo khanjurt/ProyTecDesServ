@@ -11,11 +11,13 @@ import {
   resendVerification,
   forgotPassword,
   resetPassword,
+  changePassword,
 } from "../controllers/auth.controller.js";
 import { validate } from "../middleware/validate.middleware.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { AppError } from "../middleware/error.middleware.js";
 import { isGoogleConfigured } from "../config/passport.js";
+import { rememberLoginNext } from "../config/session.js";
 import {
   loginBody,
   registerBody,
@@ -23,6 +25,7 @@ import {
   verifyEmailQuery,
   forgotPasswordBody,
   resetPasswordBody,
+  changePasswordBody,
 } from "../validators/user.validators.js";
 
 const router = Router();
@@ -265,6 +268,39 @@ router.post("/logout", requireAuth, logout);
  */
 router.post("/resend-verification", requireAuth, resendVerification);
 
+/**
+ * @openapi
+ * /auth/change-password:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Cambia la contraseña del usuario con sesión
+ *     description: >-
+ *       Sesión. Pide la contraseña actual (`currentPassword`), para que una sesión abierta ajena no baste para
+ *       quedarse con la cuenta. Las cuentas creadas con Google no tienen contraseña: la crean sin enviar la actual.
+ *       Si la actual no coincide responde `400` en el campo `currentPassword` (la sesión sigue siendo válida).
+ *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { $ref: '#/components/schemas/ChangePasswordInput' }
+ *     responses:
+ *       200:
+ *         description: Contraseña actualizada (o creada, en una cuenta de Google)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Message' }
+ *             example: { message: 'Contraseña actualizada correctamente' }
+ *       400:
+ *         description: La contraseña actual no coincide o la nueva no cumple las reglas
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Error' }
+ *             example: { error: { message: 'Datos inválidos', details: [{ field: 'currentPassword', message: 'La contraseña actual no es correcta' }] } }
+ *       401: { $ref: '#/components/responses/Unauthorized' }
+ */
+router.post("/change-password", requireAuth, validate({ body: changePasswordBody }), changePassword);
+
 // Flujo OAuth 2.0 con Google
 /**
  * @openapi
@@ -275,14 +311,30 @@ router.post("/resend-verification", requireAuth, resendVerification);
  *     description: >-
  *       Público. Redirige a la pantalla de Google, así que no funciona con Try it out: ábrela en otra pestaña
  *       (`/api/auth/google`). Al volver, el navegador queda con la cookie de sesión y Try it out ya la usa.
+ *       Con `next`, al terminar regresa a esa página de VideoHub en lugar de `/profile`.
+ *     parameters:
+ *       - in: query
+ *         name: next
+ *         required: false
+ *         description: >-
+ *           Ruta interna a la que regresar después del login (p. ej. `/videos/6af4c0e503a61fa7d4c2076d`).
+ *           Se ignora si no empieza con una sola `/`, si es una ruta del API o una página de acceso.
+ *         schema: { type: string, example: '/videos/6af4c0e503a61fa7d4c2076d' }
  *     responses:
  *       302:
  *         description: Redirige a la pantalla de inicio de sesión de Google
  *       503: { $ref: '#/components/responses/GoogleNotConfigured' }
  */
+// Guarda el ?next= (si es una ruta interna) para regresar ahí cuando Google termine
+const rememberNext = (req: Request, res: Response, next: NextFunction): void => {
+  rememberLoginNext(res, req.query.next);
+  next();
+};
+
 router.get(
-  "/google", 
-  requireGoogleConfigured, 
+  "/google",
+  requireGoogleConfigured,
+  rememberNext,
   passport.authenticate("google", { scope: ["profile", "email"], session: false })
 );
 /**
@@ -292,12 +344,12 @@ router.get(
  *     tags: [Auth]
  *     summary: Regreso de Google (lo llama Google, no el cliente)
  *     description: >-
- *       Público. Google redirige aquí después del login. Si sale bien, deja la cookie de sesión y redirige a
- *       `/profile`; si falla, a `/login?error=oauth`. La cuenta queda verificada si Google marca el correo como
- *       verificado.
+ *       Público. Google redirige aquí después del login. Si sale bien, deja la cookie de sesión y redirige a la
+ *       página que se pidió con `next` en `/auth/google`, o a `/profile`; si falla, a `/login?error=oauth`. La
+ *       cuenta queda verificada si Google marca el correo como verificado.
  *     responses:
  *       302:
- *         description: Redirige a `/profile` (éxito) o a `/login?error=oauth` (error)
+ *         description: Redirige a la página de `next` o a `/profile` (éxito), o a `/login?error=oauth` (error)
  *       503: { $ref: '#/components/responses/GoogleNotConfigured' }
  */
 router.get(

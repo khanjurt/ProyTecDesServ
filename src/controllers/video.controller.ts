@@ -1,8 +1,7 @@
 import type { Request, Response } from "express";
 import { VideoModel } from "../models/Video.model";
 import { CategoryModel } from "../models/Category.model";
-import { CommentModel } from "../models/Comment.model";
-import { ReactionModel } from "../models/Reaction.model";
+import * as videoService from "../services/video.service";
 import { AppError } from "../middleware/error.middleware";
 
 export function videoFilter(query: { search?: string; category?: string; author?: string }) {
@@ -24,7 +23,8 @@ export const getAllVideos = async ( _req: Request, res: Response) => {
   const page = query.page ?? 1;
   const limit = query.limit ?? 20;
   const [videos, total] = await Promise.all([
-    VideoModel.find(filter).sort({ [sortField]: sortDirection }).skip((page - 1) * limit).limit(limit),
+    // _id desempata: con valores iguales (p. ej. mismas vistas) el orden queda fijo y ninguna página repite ni salta videos
+    VideoModel.find(filter).sort({ [sortField]: sortDirection, _id: sortDirection }).skip((page - 1) * limit).limit(limit),
     VideoModel.countDocuments(filter),
   ]);
   res.status(200).json({ data: videos, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
@@ -45,12 +45,25 @@ export const createVideo = async (req: Request, res: Response) => {
   res.status(201).json(video);
 };
 
+// GET /api/videos/:id solo consulta: no suma vistas (un GET no debe cambiar datos y se repite sin efectos al
+// recargar, en Postman o en Swagger). Las reproducciones se registran con POST /api/videos/:id/views.
 export const getVideoById = async (req: Request, res: Response) => {
   const video = await VideoModel.findById(req.params.id);
   if (!video) throw new AppError(404, "Video no encontrado");
-  await VideoModel.updateOne({ _id: video._id }, { $inc: { views: 1 } }, { timestamps: false });
-  video.views += 1;
   res.status(200).json(video);
+};
+
+// POST /api/videos/:id/views
+// Registra una reproducción: suma 1 a views en una sola operación atómica ($inc), así dos reproducciones al mismo
+// tiempo no se pisan. No cambia updatedAt porque reproducir no es editar el video.
+export const addVideoView = async (req: Request, res: Response) => {
+  const video = await VideoModel.findByIdAndUpdate(
+    req.params.id,
+    { $inc: { views: 1 } },
+    { returnDocument: "after", timestamps: false },
+  ).select("views");
+  if (!video) throw new AppError(404, "Video no encontrado");
+  res.status(200).json({ views: video.views });
 };
 
 export const updateVideo = async (req: Request, res: Response) => {
@@ -63,13 +76,9 @@ export const patchVideo = async (req: Request, res: Response) => {
   res.status(200).json(video);
 };
 
+// El borrado en cascada (comentarios, "me gusta", reacciones y notificaciones) vive en video.service
 export const deleteVideo = async (req: Request, res: Response) => {
-  const video = await VideoModel.findByIdAndDelete(req.params.id);
-  if (!video) throw new AppError(404, "Video no encontrado");
-  await Promise.all([
-    CommentModel.deleteMany({ video: video._id }),
-    ReactionModel.deleteMany({ video: video._id }),
-  ]);
+  await videoService.deleteVideo(String(req.params.id));
   res.status(200).json({ message: "Video eliminado correctamente" });
 };
 

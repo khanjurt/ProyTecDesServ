@@ -6,6 +6,8 @@ import {
   updateComment,
   patchComment,
   deleteComment,
+  likeComment,
+  unlikeComment,
 } from "../controllers/comment.controller";
 import { validate } from "../middleware/validate.middleware";
 import { requireAuth } from "../middleware/auth.middleware.js";
@@ -29,8 +31,13 @@ router
    * /comments:
    *   get:
    *     tags: [Comments]
-   *     summary: Lista comentarios, por video o por autor
-   *     description: Público. Del más reciente al más antiguo.
+   *     summary: Lista comentarios y respuestas, por video o por autor
+   *     description: >-
+   *       Público. Cada elemento trae `parent` (null en un comentario principal; el id del comentario respondido en
+   *       una respuesta), `likesCount` y `likedByMe` (true si el usuario con sesión le dio "me gusta"; sin sesión
+   *       siempre false). Por defecto la lista es plana (comentarios y respuestas). Con `threads=true` devuelve
+   *       solo los comentarios principales, cada uno con sus respuestas en `replies` (de la más antigua a la más
+   *       reciente); así lo usa la página del video.
    *     parameters:
    *       - in: query
    *         name: video
@@ -40,14 +47,25 @@ router
    *         name: author
    *         description: Id del autor del comentario
    *         schema: { type: string, pattern: '^[0-9a-fA-F]{24}$' }
+   *       - in: query
+   *         name: sort
+   *         description: recent (más recientes), oldest (más antiguos) o likes (más gustados)
+   *         schema: { type: string, enum: [recent, oldest, likes], default: recent }
+   *       - in: query
+   *         name: threads
+   *         description: true para recibir cada comentario principal con sus respuestas en `replies`
+   *         schema: { type: string, enum: ['true', 'false'] }
    *     responses:
    *       200:
-   *         description: Lista de comentarios
+   *         description: Lista plana de comentarios o, con threads=true, comentarios principales con sus respuestas
    *         content:
    *           application/json:
    *             schema:
    *               type: array
-   *               items: { $ref: '#/components/schemas/Comment' }
+   *               items:
+   *                 oneOf:
+   *                   - $ref: '#/components/schemas/Comment'
+   *                   - $ref: '#/components/schemas/CommentThread'
    *       400: { $ref: '#/components/responses/ValidationError' }
    */
   .get(validate({ query: listCommentsQuery }), getAllComments)
@@ -58,8 +76,10 @@ router
    *     tags: [Comments]
    *     summary: Comenta un video
    *     description: >-
-   *       Con sesión (no exige correo verificado). El autor es el usuario de la sesión. Si el video es de otra persona,
-   *       se le envía un correo avisando del comentario nuevo; si el correo falla, la respuesta no cambia.
+   *       Con sesión (no exige correo verificado). El autor es el usuario de la sesión. Con `parent` es una
+   *       respuesta: debe ser un comentario principal del mismo video (un solo nivel); si no, responde 400.
+   *       Avisa con una notificación al autor del video y, en una respuesta, al autor del comentario respondido
+   *       (nunca a uno mismo). Al autor del video también se le envía un correo; si falla, la respuesta no cambia.
    *       Si el video no existe responde 400.
    *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
    *     requestBody:
@@ -159,7 +179,9 @@ router
    *   delete:
    *     tags: [Comments]
    *     summary: Elimina un comentario
-   *     description: '**El autor del comentario o un admin** (403 para los demás).'
+   *     description: >-
+   *       **El autor del comentario o un admin** (403 para los demás). Un comentario principal se elimina con sus
+   *       respuestas; con ellos se borran sus "me gusta" y sus notificaciones.
    *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
    *     parameters:
    *       - $ref: '#/components/parameters/CommentId'
@@ -168,13 +190,60 @@ router
    *         description: Comentario eliminado
    *         content:
    *           application/json:
-   *             schema: { $ref: '#/components/schemas/Message' }
-   *             example: { message: 'Comentario eliminado correctamente' }
+   *             schema: { $ref: '#/components/schemas/CommentDeleteResult' }
    *       400: { $ref: '#/components/responses/ValidationError' }
    *       401: { $ref: '#/components/responses/Unauthorized' }
    *       403: { $ref: '#/components/responses/Forbidden' }
    *       404: { $ref: '#/components/responses/NotFound' }
    */
   .delete(requireAuth, commentOwnerOrAdmin, validate({ params: idParams }), deleteComment);
+
+/**
+ * @openapi
+ * /comments/{id}/like:
+ *   post:
+ *     tags: [Comments]
+ *     summary: Da "me gusta" a un comentario
+ *     description: >-
+ *       Con sesión. Una vez por usuario (un segundo intento responde 409). Suma 1 a `likesCount` y avisa al autor
+ *       del comentario con una notificación (no si es el propio).
+ *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+ *     parameters:
+ *       - $ref: '#/components/parameters/CommentId'
+ *     responses:
+ *       201:
+ *         description: Me gusta registrado
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/CommentLikeResult' }
+ *             example: { liked: true, likesCount: 3 }
+ *       400: { $ref: '#/components/responses/ValidationError' }
+ *       401: { $ref: '#/components/responses/Unauthorized' }
+ *       404: { $ref: '#/components/responses/NotFound' }
+ *       409: { $ref: '#/components/responses/Conflict' }
+ *   delete:
+ *     tags: [Comments]
+ *     summary: Quita mi "me gusta" de un comentario
+ *     description: >-
+ *       Con sesión; solo el propio "me gusta". Resta 1 a `likesCount` y borra la notificación que había generado.
+ *       Responde 404 si el comentario no existe o si no le habías dado "me gusta".
+ *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+ *     parameters:
+ *       - $ref: '#/components/parameters/CommentId'
+ *     responses:
+ *       200:
+ *         description: Me gusta quitado
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/CommentLikeResult' }
+ *             example: { liked: false, likesCount: 2 }
+ *       400: { $ref: '#/components/responses/ValidationError' }
+ *       401: { $ref: '#/components/responses/Unauthorized' }
+ *       404: { $ref: '#/components/responses/NotFound' }
+ */
+router
+  .route("/:id/like")
+  .post(requireAuth, validate({ params: idParams }), likeComment)
+  .delete(requireAuth, validate({ params: idParams }), unlikeComment);
 
 export default router;
