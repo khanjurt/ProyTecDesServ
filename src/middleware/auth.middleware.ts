@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { UserModel, IUser, UserRole } from "../models/User.model.js";
+import { SESSION_COOKIE } from "../config/session.js";
 import { AppError } from "./error.middleware.js";
 
 export interface JwtPayload {
@@ -20,6 +21,72 @@ declare global {
   }
 }
 
+/** Extrae el JWT de un encabezado 'Authorization: Bearer <token>'. */
+export function extractBearerToken(authHeader?: string): string | undefined {
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return undefined;
+  }
+  const token = authHeader.slice(7).trim();
+  return token || undefined;
+}
+
+/** Extrae el JWT de sesión desde un encabezado Cookie sin procesar (usado en Socket.IO). */
+export function extractTokenFromCookieHeader(cookieHeader?: string): string | undefined {
+  if (!cookieHeader) return undefined;
+
+  for (const part of cookieHeader.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator === -1) continue;
+    const name = part.slice(0, separator).trim();
+    if (name !== SESSION_COOKIE) continue;
+
+    const rawValue = part.slice(separator + 1).trim();
+    if (!rawValue) return undefined;
+    try {
+      return decodeURIComponent(rawValue);
+    } catch {
+      return rawValue;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Valida un JWT de sesión y carga el usuario actualizado desde MongoDB.
+ * Se reutiliza tanto en requireAuth (Express) como en el middleware de Socket.IO.
+ */
+export async function authenticateSessionToken(token: string | undefined): Promise<IUser> {
+  if (!token) {
+    throw new AppError(401, "No autenticado: token de sesión no proporcionado", undefined, "UNAUTHORIZED");
+  }
+
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new AppError(500, "JWT_SECRET no configurado en el servidor", undefined, "SERVER_CONFIG_ERROR");
+  }
+
+  let decoded: JwtPayload;
+  try {
+    decoded = jwt.verify(token, secret) as JwtPayload;
+  } catch (err: any) {
+    if (err?.name === "TokenExpiredError") {
+      throw new AppError(401, "El token de sesión ha expirado", undefined, "TOKEN_EXPIRED");
+    }
+    throw new AppError(401, "Token de sesión inválido", undefined, "UNAUTHORIZED");
+  }
+
+  if (!decoded || !decoded.sub) {
+    throw new AppError(401, "Token con estructura inválida", undefined, "UNAUTHORIZED");
+  }
+
+  const user = await UserModel.findById(decoded.sub);
+  if (!user) {
+    throw new AppError(401, "El usuario asociado a la sesión ya no existe", undefined, "UNAUTHORIZED");
+  }
+
+  return user;
+}
+
 /**
  * Middleware que verifica la presencia y validez de un token JWT
  * (recibido por encabezado 'Authorization: Bearer <token>' o en cookie httpOnly 'token').
@@ -27,43 +94,11 @@ declare global {
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    let token: string | undefined;
+    const token =
+      extractBearerToken(req.headers.authorization) ??
+      (req.cookies?.[SESSION_COOKIE] as string | undefined);
 
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      token = authHeader.split(" ")[1];
-    } else if (req.cookies && req.cookies.token) {
-      token = req.cookies.token;
-    }
-
-    if (!token) {
-      return next(new AppError(401, "No autenticado: token de sesión no proporcionado"));
-    }
-
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      return next(new AppError(500, "JWT_SECRET no configurado en el servidor"));
-    }
-
-    let decoded: JwtPayload;
-    try {
-      decoded = jwt.verify(token, secret) as JwtPayload;
-    } catch (err: any) {
-      if (err?.name === "TokenExpiredError") {
-        return next(new AppError(401, "El token de sesión ha expirado"));
-      }
-      return next(new AppError(401, "Token de sesión inválido"));
-    }
-
-    if (!decoded || !decoded.sub) {
-      return next(new AppError(401, "Token con estructura inválida"));
-    }
-
-    const user = await UserModel.findById(decoded.sub);
-    if (!user) {
-      return next(new AppError(401, "El usuario asociado a la sesión ya no existe"));
-    }
-
+    const user = await authenticateSessionToken(token);
     req.user = user;
     res.locals.user = user.toJSON();
 

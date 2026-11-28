@@ -1,8 +1,20 @@
 import type { Request, Response, NextFunction } from "express";
 import { AppError } from "./error.middleware.js";
-import { VideoModel } from "../models/Video.model.js";
+import { VideoModel, type IVideo } from "../models/Video.model.js";
 import { CommentModel } from "../models/Comment.model.js";
 import { ReactionModel } from "../models/Reaction.model.js";
+import type { IUser } from "../models/User.model.js";
+
+/**
+ * Regla compartida de propiedad para videos (autor o admin).
+ * Se usa tanto en rutas HTTP como al autorizar la room privada de gestión en Socket.IO.
+ */
+export function canManageVideo(
+  user: Pick<IUser, "_id" | "role">,
+  video: Pick<IVideo, "author">
+): boolean {
+  return String(video.author.userId) === String(user._id) || user.role === "admin";
+}
 
 /**
  * Quita del body los campos que decide el servidor por ejemplo, el dueño del recurso, Si el cliente es el que los manda se ignoran, el dueño siempre sale de req.user, nunca del body
