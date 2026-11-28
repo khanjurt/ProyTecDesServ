@@ -7,6 +7,8 @@ import { VideoModel } from "../models/Video.model";
 import { CommentModel } from "../models/Comment.model";
 import { ReactionModel } from "../models/Reaction.model";
 import { TokenModel } from "../models/Token.model";
+import { CommentLikeModel } from "../models/CommentLike.model";
+import { NotificationModel } from "../models/Notification.model";
 
 dotenv.config({ quiet: true }); 
 
@@ -33,6 +35,8 @@ async function seed(): Promise<void> {
   console.log(`Base de datos: ${mongoose.connection.name}`);
 
   // 1. Limpiar base de datos
+  await NotificationModel.deleteMany({});
+  await CommentLikeModel.deleteMany({});
   await TokenModel.deleteMany({});
   await ReactionModel.deleteMany({});
   await CommentModel.deleteMany({});
@@ -117,7 +121,7 @@ async function seed(): Promise<void> {
     [10, maria, "Ideal para los días con poco tiempo."],
     [11, luis, "Qué golazo el segundo."],
   ];
-  await CommentModel.create(
+  const comentariosCreados = await CommentModel.create(
     comentarios.map(([indiceVideo, autor, content], i) => ({
       video: videos[indiceVideo]._id,
       author: { userId: autor._id, username: autor.username },
@@ -154,12 +158,95 @@ async function seed(): Promise<void> {
     await VideoModel.updateOne({ _id: videos[i]._id }, { $set: { likesCount: total } }, { timestamps: false });
   }
 
+  // 7. Respuestas: [índice del comentario respondido, autor, texto]. Una hora después del comentario original
+  const respuestas: Array<[number, typeof maria, string]> = [
+    [1, maria, "¡Sí! Ya estoy preparando la segunda parte."],
+    [1, carlos, "Yo también la espero."],
+    [7, carlos, "Te la paso por mensaje."],
+    [14, ana, "Sí, con pollo también queda muy bien."],
+  ];
+  const respuestasCreadas = await CommentModel.create(
+    respuestas.map(([indice, autor, content]) => ({
+      video: comentariosCreados[indice].video,
+      parent: comentariosCreados[indice]._id,
+      author: { userId: autor._id, username: autor.username },
+      content,
+      createdAt: new Date(comentariosCreados[indice].createdAt.getTime() + 60 * 60 * 1000),
+    }))
+  );
+
+  // 8. "Me gusta" en comentarios: [índice del comentario, usuario] (nadie a su propio comentario)
+  const likesComentarios: Array<[number, typeof maria]> = [
+    [0, maria], [0, sofia], [1, maria], [2, ana], [4, carlos], [6, luis], [12, ana], [12, sofia], [13, maria],
+  ];
+  await CommentLikeModel.create(
+    likesComentarios.map(([indice, usuario]) => ({ comment: comentariosCreados[indice]._id, user: usuario._id }))
+  );
+  for (let i = 0; i < comentariosCreados.length; i++) {
+    const total = likesComentarios.filter(([indice]) => indice === i).length;
+    if (total > 0) await CommentModel.updateOne({ _id: comentariosCreados[i]._id }, { $set: { likesCount: total } }, { timestamps: false });
+  }
+
+  // 9. Notificaciones: las mismas que habría creado el API con estos datos (nunca a uno mismo).
+  //    Las de hace más de 3 días ya están leídas, para que haya leídas y sin leer.
+  type Usuario = (typeof usuarios)[number];
+  const hace3Dias = diasAtras(3);
+  const notificaciones: Array<Record<string, any>> = [];
+  const notificar = (
+    recipient: unknown,
+    type: string,
+    actor: Usuario | null,
+    extra: { video?: unknown; comment?: unknown; excerpt?: string; createdAt?: Date } = {}
+  ) => {
+    if (actor && String(actor._id) === String(recipient)) return;
+    const createdAt = extra.createdAt ?? new Date();
+    notificaciones.push({
+      recipient,
+      type,
+      actor: actor ? { userId: actor._id, username: actor.username } : null,
+      video: extra.video ?? null,
+      comment: extra.comment ?? null,
+      excerpt: (extra.excerpt ?? "").slice(0, 120),
+      read: createdAt < hace3Dias,
+      createdAt,
+    });
+  };
+  const porId = new Map(usuarios.map((u) => [String(u._id), u]));
+  const autorDe = (c: { author: { userId: unknown } }) => porId.get(String(c.author.userId)) ?? null;
+  const videoPorId = new Map(videos.map((v) => [String(v._id), v]));
+
+  for (const u of usuarios) notificar(u._id, "welcome", null, { createdAt: diasAtras(14) });
+  for (const c of comentariosCreados) {
+    const video = videoPorId.get(String(c.video))!;
+    notificar(video.author.userId, "video_comment", autorDe(c), { video: c.video, comment: c._id, excerpt: c.content, createdAt: c.createdAt });
+  }
+  for (const r of respuestasCreadas) {
+    const original = comentariosCreados.find((c) => String(c._id) === String(r.parent))!;
+    const video = videoPorId.get(String(r.video))!;
+    const extra = { video: r.video, comment: r._id, excerpt: r.content, createdAt: r.createdAt };
+    notificar(original.author.userId, "comment_reply", autorDe(r), extra);
+    if (String(original.author.userId) !== String(video.author.userId)) {
+      notificar(video.author.userId, "video_comment", autorDe(r), extra);
+    }
+  }
+  for (const [indice, usuario] of likes) {
+    notificar(videos[indice].author.userId, "video_like", usuario, { video: videos[indice]._id, createdAt: diasAtras(indice % 5) });
+  }
+  for (const [indice, usuario] of likesComentarios) {
+    const c = comentariosCreados[indice];
+    notificar(c.author.userId, "comment_like", usuario, { video: c.video, comment: c._id, excerpt: c.content, createdAt: diasAtras(indice % 4) });
+  }
+  await NotificationModel.create(notificaciones);
+
   console.log("\nDatos de prueba cargados:");
   console.log(`  Usuarios:     ${await UserModel.countDocuments()}`);
   console.log(`  Categorías:   ${await CategoryModel.countDocuments()}`);
   console.log(`  Videos:       ${await VideoModel.countDocuments()}`);
   console.log(`  Comentarios:  ${await CommentModel.countDocuments()}`);
   console.log(`  Reacciones:   ${await ReactionModel.countDocuments()}`);
+  console.log(`  Respuestas:   ${await CommentModel.countDocuments({ parent: { $ne: null } })}`);
+  console.log(`  Me gusta en comentarios: ${await CommentLikeModel.countDocuments()}`);
+  console.log(`  Notificaciones: ${await NotificationModel.countDocuments()}`);
   console.log("\nCuentas de prueba:");
   console.log(`  admin@videohub.com  /  ${PASSWORD_ADMIN}   (rol admin)`);
   console.log(`  maria@videohub.com  /  ${PASSWORD_USUARIOS}  (rol user; también carlos, ana, luis y sofia @videohub.com)`);
