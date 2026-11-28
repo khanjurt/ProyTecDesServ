@@ -1,9 +1,8 @@
 import type { Request, Response } from "express";
 import { VideoModel } from "../models/Video.model";
 import { CategoryModel } from "../models/Category.model";
-import { CommentModel } from "../models/Comment.model";
-import { ReactionModel } from "../models/Reaction.model";
 import { AppError } from "../middleware/error.middleware";
+import { publishVideo, removeVideo } from "../services/video.service.js";
 
 export function videoFilter(query: { search?: string; category?: string; author?: string }) {
   const filter: Record<string, any> = {};
@@ -31,17 +30,7 @@ export const getAllVideos = async ( _req: Request, res: Response) => {
 };
 
 export const createVideo = async (req: Request, res: Response) => {
-  const { categoryId, ...data } = req.body;
-  const category = await CategoryModel.findById(categoryId);
-  if (!category) throw AppError.invalidReference("categoryId", "La categoría especificada no existe");
-
-  // El autor es el usuario con sesion nunca viene del body
-  const author = req.user!;
-  const video = await VideoModel.create({
-    ...data,
-    author: { userId: author._id, username: author.username },
-    category: { categoryId: category._id, name: category.name },
-  });
+  const video = await publishVideo(req.body, req.user!);
   res.status(201).json(video);
 };
 
@@ -64,12 +53,7 @@ export const patchVideo = async (req: Request, res: Response) => {
 };
 
 export const deleteVideo = async (req: Request, res: Response) => {
-  const video = await VideoModel.findByIdAndDelete(req.params.id);
-  if (!video) throw new AppError(404, "Video no encontrado");
-  await Promise.all([
-    CommentModel.deleteMany({ video: video._id }),
-    ReactionModel.deleteMany({ video: video._id }),
-  ]);
+  await removeVideo(String(req.params.id), req.user!);
   res.status(200).json({ message: "Video eliminado correctamente" });
 };
 

@@ -9,6 +9,7 @@ import { TokenModel } from "../models/Token.model";
 import { AppError } from "../middleware/error.middleware";
 import { clearSessionCookie } from "../config/session.js";
 import { getLogger } from "../config/logger.js";
+import { updateUserRole } from "../services/user.service.js";
 
 const SALT_ROUNDS = 10;
 
@@ -73,12 +74,7 @@ export const updateUser = async (req: Request, res: Response) => {
 
 // PATCH /users/:id/role solo para admin. Es la unica via para cambiar el rol de un usuario
 export const changeUserRole = async (req: Request, res: Response) => {
-  if (String(req.user!._id) === String(req.params.id)) {
-    throw new AppError(400, "No puedes cambiar tu propio rol");
-  }
-
-  const user = await UserModel.findByIdAndUpdate(req.params.id, { role: req.body.role }, { returnDocument: "after", runValidators: true });
-  if (!user) throw new AppError(404, "Usuario no encontrado");
+  const user = await updateUserRole(String(req.params.id), req.body.role, req.user!);
   res.json(user);
 };
 
