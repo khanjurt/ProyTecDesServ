@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js"
 import { configurePassport } from "./config/passport.js";
 import { optionalAuth } from "./middleware/auth.middleware.js";
 import { httpLogger, bindRequestContext } from "./config/logger.js";
+import { corsOptions } from "./config/cors.js";
 import swaggerUi from "swagger-ui-express";
 import { swaggerSpec } from "./config/swagger.config.js";
 
@@ -47,7 +48,7 @@ app.set("views", path.join(rootDir, "views"));
 app.use(httpLogger);
 app.use(bindRequestContext);
 
-app.use(cors({ exposedHeaders: ["X-Request-Id"] }));
+app.use(cors(corsOptions));
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
