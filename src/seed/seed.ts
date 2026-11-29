@@ -9,6 +9,10 @@ import { ReactionModel } from "../models/Reaction.model";
 import { TokenModel } from "../models/Token.model";
 import { CommentLikeModel } from "../models/CommentLike.model";
 import { NotificationModel } from "../models/Notification.model";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { guardarArchivo, eliminarArchivo, usaAlmacenamientoLocal } from "../services/storage.service";
 
 dotenv.config({ quiet: true }); 
 
@@ -35,6 +39,13 @@ async function seed(): Promise<void> {
   console.log(`Base de datos: ${mongoose.connection.name}`);
 
   // 1. Limpiar base de datos
+  // Los archivos de una carga anterior se borran del almacenamiento antes de borrar los videos
+  const conArchivos = await VideoModel.find({ $or: [{ videoFile: { $ne: null } }, { thumbnailFile: { $ne: null } }] }).select("videoFile thumbnailFile");
+  for (const v of conArchivos) {
+    if (v.videoFile) await eliminarArchivo(v.videoFile.key);
+    if (v.thumbnailFile) await eliminarArchivo(v.thumbnailFile.key);
+  }
+
   await NotificationModel.deleteMany({});
   await CommentLikeModel.deleteMany({});
   await TokenModel.deleteMany({});
@@ -99,6 +110,39 @@ async function seed(): Promise<void> {
       publishedAt: diasAtras(v.dias),
     }))
   );
+
+  // 4.1 Videos con archivos subidos al almacenamiento (Cloudflare R2, o uploads/ con STORAGE_DRIVER=local):
+  //     uno público y uno privado de María. Los archivos de ejemplo están en src/seed/assets/.
+  const subirEjemplo = async (archivo: string, carpeta: string, mimeType: string) => {
+    const contenido = await fs.readFile(path.join(__dirname, "assets", archivo));
+    const key = `${carpeta}/${randomUUID()}${path.extname(archivo)}`; // nombre generado, igual que en el API
+    await guardarArchivo(key, contenido, mimeType);
+    return { key, originalName: archivo, mimeType, size: contenido.length, owner: maria._id, uploadedAt: new Date() };
+  };
+  await VideoModel.create([
+    {
+      title: "Video de ejemplo con archivo subido",
+      description: "El video y su miniatura están guardados en el almacenamiento en la nube en CloudFlare.",
+      author: { userId: maria._id, username: maria.username },
+      category: { categoryId: tecnologia._id, name: tecnologia.name },
+      visibility: "public",
+      videoFile: await subirEjemplo("video-ejemplo.mp4", "videos", "video/mp4"),
+      thumbnailFile: await subirEjemplo("miniatura-ejemplo.png", "thumbnails", "image/png"),
+      views: 12,
+      publishedAt: diasAtras(1),
+    },
+    {
+      title: "Mi video privado",
+      description: "Solo lo ven María y los administradores.",
+      author: { userId: maria._id, username: maria.username },
+      category: { categoryId: tecnologia._id, name: tecnologia.name },
+      visibility: "private",
+      videoFile: await subirEjemplo("video-ejemplo.mp4", "videos", "video/mp4"),
+      thumbnailFile: await subirEjemplo("miniatura-privada.png", "thumbnails", "image/png"),
+      views: 0,
+      publishedAt: diasAtras(0),
+    },
+  ]);
 
   //5. Comentarios
   const comentarios: Array<[number, typeof maria, string]> = [
@@ -241,7 +285,7 @@ async function seed(): Promise<void> {
   console.log("\nDatos de prueba cargados:");
   console.log(`  Usuarios:     ${await UserModel.countDocuments()}`);
   console.log(`  Categorías:   ${await CategoryModel.countDocuments()}`);
-  console.log(`  Videos:       ${await VideoModel.countDocuments()}`);
+  console.log(`  Videos:       ${await VideoModel.countDocuments()} (2 con archivos en ${usaAlmacenamientoLocal() ? "uploads/ (local)" : "la nube"}, 1 privado)`);
   console.log(`  Comentarios:  ${await CommentModel.countDocuments()}`);
   console.log(`  Reacciones:   ${await ReactionModel.countDocuments()}`);
   console.log(`  Respuestas:   ${await CommentModel.countDocuments({ parent: { $ne: null } })}`);

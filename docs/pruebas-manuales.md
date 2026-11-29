@@ -64,10 +64,15 @@ Marca cada casilla al comprobarla. "Aviso" es el mensaje temporal de la esquina 
 - [ ] **Cambiar contraseña** con la actual incorrecta: error en ese campo. Con confirmación distinta: error sin enviar nada. Correcta: aviso; cerrar sesión y entrar con la nueva.
 - [ ] Con una cuenta creada con Google: el botón dice **Crear contraseña** y no pide la actual.
 - [ ] **Mis videos → Eliminar**: confirmación con el título; la tarjeta desaparece y los contadores bajan. **Editar** abre el formulario del video en su página.
-- [ ] **Subir video** está deshabilitado con "Próximamente" y la lista de categorías solo tiene categorías reales.
+- [ ] **Subir** sin elegir el archivo del video: aviso y no se crea nada.
+- [ ] **Subir** con `docs/archivos-prueba/video.mp4` y `miniatura.png`: lleva al detalle, el video se reproduce y la tarjeta muestra la miniatura. En el bucket de R2 aparecen `videos/<uuid>.mp4` y `thumbnails/<uuid>.png`.
+- [ ] **Subir** con `ejecutable-renombrado.png` como video: muestra "Tipo de archivo no permitido" y el video no queda creado (no aparece en Mis videos).
+- [ ] **Subir** con visibilidad **Privado**: la tarjeta dice "Privado". Sin sesión o con otro usuario no aparece en el listado; abrir su URL sin sesión lleva al login y con otro usuario da 404.
 - [ ] Pestaña **Notificaciones**: marcar una con el punto azul y marcar todas; la insignia del navbar y el contador de la pestaña bajan.
 - [ ] **Eliminar cuenta** (usa una cuenta creada para la prueba): pide confirmación, cierra la sesión y vuelve al inicio.
 - [ ] Con el admin del seed, **Eliminar cuenta**: muestra que creó categorías (409) y no la elimina.
+
+- [ ] En el detalle de un video propio **Editar**: reemplazar la miniatura y cambiar a público; al guardar se ve la miniatura nueva y desaparece la etiqueta "Privado".
 
 ## 6. Perfil público (`/users/:id`)
 
