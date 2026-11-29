@@ -80,7 +80,7 @@ export const videoDetail = async (req: Request, res: Response) => {
   if (!video) throw new AppError(404, "Video no encontrado");
 
   const user = req.user;
-  // Video privado: sin sesión se pide iniciar sesión; con la sesión de otro usuario, 404 (igual que el API)
+  // Video privado: sin sesión se pide iniciar sesión, con la sesión de otro usuario, 404 (igual que el API)
   if (!puedeVerVideo(video, user)) {
     if (!user) {
       res.redirect(loginUrl(req.originalUrl));
