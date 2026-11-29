@@ -94,6 +94,15 @@ export function puedeVerVideo(
   return user.role === "admin" || String(video.author.userId) === String(user._id);
 }
 
+// Evalua si el usuario puede gestionar un video (autor o admin). Reutilizada en rutas HTTP y rooms privadas de Socket.IO.
+export function puedeGestionarVideo(
+  video: { author: { userId: unknown } },
+  user?: { _id: unknown; role: string } | null
+): boolean {
+  if (!user) return false;
+  return user.role === "admin" || String(video.author.userId) === String(user._id);
+}
+
 // Videos y comentarios son contenido público, un recurso ajeno responde 403, su existencia no es secreta
 export const videoOwnerOrAdmin = requireOwnership({
   load: async (id) => VideoModel.findById(id).exec(),
