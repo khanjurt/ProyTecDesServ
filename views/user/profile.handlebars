@@ -72,24 +72,21 @@
       {{else}}
       <div class="vacio-caja">
         <p class="vacio-titulo">Todavía no has publicado videos</p>
-        <p>La publicación de videos estará disponible próximamente.</p>
+        <p><a href="#subir">Sube tu primer video</a>.</p>
       </div>
       {{/if}}
     </section>
 
-    <!-- Subir video: todavía no se implementa (se hará en una fase posterior). El formulario se muestra deshabilitado. -->
+    <!-- Subir video: crea el video (POST /api/videos) y luego sube sus archivos (POST /api/videos/:id/files/...) -->
     <section id="subir" class="panel">
       <div class="subir-layout">
         <div class="tarjeta-panel">
           <h2>Subir un video</h2>
-          <p class="mensaje-info" role="note">Próximamente: la publicación de videos todavía no está disponible.</p>
 
-          <form class="subir-form" aria-describedby="subir-proximamente">
-            <fieldset disabled class="subir-campos">
-            <legend class="solo-lectores" id="subir-proximamente">Formulario deshabilitado: la publicación de videos estará disponible próximamente</legend>
+          <form class="subir-form" id="form-subir" novalidate>
             <div class="campo">
               <label for="video-titulo">Título</label>
-              <input id="video-titulo" type="text" name="title" maxlength="150" placeholder="Ej. Introducción a Express en 10 minutos">
+              <input id="video-titulo" type="text" name="title" required maxlength="150" placeholder="Ej. Introducción a Express en 10 minutos">
             </div>
 
             <div class="campo">
@@ -98,14 +95,24 @@
               <small class="ayuda">Opcional · máximo 2000 caracteres.</small>
             </div>
 
-            <div class="campo">
-              <label for="video-categoria">Categoría</label>
-              <select id="video-categoria" name="categoryId">
-                <option value="">Elige una categoría</option>
-                {{#each categorias}}
-                  <option value="{{_id}}">{{name}}</option>
-                {{/each}}
-              </select>
+            <div class="fila-2">
+              <div class="campo">
+                <label for="video-categoria">Categoría</label>
+                <select id="video-categoria" name="categoryId" required>
+                  <option value="">Elige una categoría</option>
+                  {{#each categorias}}
+                    <option value="{{_id}}">{{name}}</option>
+                  {{/each}}
+                </select>
+              </div>
+
+              <div class="campo">
+                <label for="video-visibilidad">Visibilidad</label>
+                <select id="video-visibilidad" name="visibility">
+                  <option value="public">Público: lo ve cualquiera</option>
+                  <option value="private">Privado: solo tú y los administradores</option>
+                </select>
+              </div>
             </div>
 
             <div class="fila-2">
@@ -113,9 +120,9 @@
                 <span class="etiqueta-campo">Archivo de video</span>
                 <label class="zona-archivo" for="video-archivo">
                   <span class="zona-icono" aria-hidden="true">🎬</span>
-                  <strong>Arrastra tu video o haz clic para elegirlo</strong>
-                  <span class="meta">MP4 o WebM</span>
-                  <input id="video-archivo" type="file" name="videoFile" accept="video/*">
+                  <strong>Haz clic para elegir tu video</strong>
+                  <span class="meta" data-nombre-archivo>MP4 o WebM · máximo {{limites.video}} MB</span>
+                  <input id="video-archivo" type="file" name="archivoVideo" accept="video/mp4,video/webm" required>
                 </label>
               </div>
 
@@ -124,16 +131,15 @@
                 <label class="zona-archivo" for="video-miniatura">
                   <span class="zona-icono" aria-hidden="true">🖼️</span>
                   <strong>Elige una imagen de portada</strong>
-                  <span class="meta">JPG o PNG · opcional</span>
-                  <input id="video-miniatura" type="file" name="thumbnailFile" accept="image/*">
+                  <span class="meta" data-nombre-archivo>JPG, PNG o WebP · máximo {{limites.thumbnail}} MB · opcional</span>
+                  <input id="video-miniatura" type="file" name="archivoMiniatura" accept="image/jpeg,image/png,image/webp">
                 </label>
               </div>
             </div>
 
             <div class="subir-acciones">
-              <button class="boton-principal" type="button" disabled>Publicar video (próximamente)</button>
+              <button class="boton-principal" type="submit" id="boton-publicar">Publicar video</button>
             </div>
-            </fieldset>
           </form>
         </div>
 

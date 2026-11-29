@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { objectId, urlHttp } from "./common";
+import { objectId, urlHttp, urlOpcional } from "./common";
 
 //GET /videos, en este el formulario envia los campos vacios cuando no se filtra por categoria
 // "" se tratan como sin filtro
@@ -19,8 +19,10 @@ export const viewVideosQuery = z.object({
 const videoFields = {
   title: z.string().trim().min(1).max(150),
   description: z.string().trim().max(2000).optional(),
-  videoUrl: urlHttp,
+  // La URL externa es opcional: el video también se puede subir como archivo (POST /videos/:id/files/video)
+  videoUrl: urlOpcional.optional(),
   thumbnailUrl: urlHttp.optional(),
+  visibility: z.enum(["public", "private"]).optional(),
   categoryId: objectId,
 };
 
@@ -37,3 +39,9 @@ export const listVideosQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 }).strict();
+
+// /videos/:id/files/:tipo
+export const videoFileParams = z.object({
+  id: objectId,
+  tipo: z.enum(["video", "thumbnail"], { message: 'El tipo de archivo debe ser "video" o "thumbnail"' }),
+});

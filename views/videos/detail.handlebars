@@ -2,12 +2,19 @@
 
   <article class="detalle">
     <div class="reproductor-marco">
-      <video id="reproductor" data-video-id="{{video._id}}" controls preload="metadata" {{#if video.thumbnailUrl}}poster="{{video.thumbnailUrl}}"{{/if}} src="{{video.videoUrl}}">
+      {{!-- El archivo subido tiene prioridad sobre la URL externa; /api/videos/:id/files/... redirige a la URL firmada --}}
+      {{#if (o video.videoFile video.videoUrl)}}
+      <video id="reproductor" data-video-id="{{video._id}}" controls preload="metadata"
+        {{#if video.thumbnailFile}}poster="/api/videos/{{video._id}}/files/thumbnail"{{else if video.thumbnailUrl}}poster="{{video.thumbnailUrl}}"{{/if}}
+        src="{{#if video.videoFile}}/api/videos/{{video._id}}/files/video{{else}}{{video.videoUrl}}{{/if}}">
         Tu navegador no puede reproducir este video.
       </video>
+      {{else}}
+      <div class="sin-video">Este video todavía no tiene archivo.</div>
+      {{/if}}
     </div>
 
-    <h1 class="detalle-titulo">{{video.title}}</h1>
+    <h1 class="detalle-titulo">{{video.title}}{{#if (igual video.visibility "private")}} <span class="etiqueta etiqueta-privado">Privado</span>{{/if}}</h1>
 
     <div class="detalle-barra">
       <div class="autor">
@@ -76,13 +83,21 @@
           </select>
         </div>
         <div class="campo">
-          <label for="ev-videoUrl">URL del video</label>
-          <input id="ev-videoUrl" name="videoUrl" type="url" required value="{{video.videoUrl}}">
+          <label for="ev-visibility">Visibilidad</label>
+          <select id="ev-visibility" name="visibility">
+            <option value="public"{{#if (igual video.visibility "public")}} selected{{/if}}>Público: lo ve cualquiera</option>
+            <option value="private"{{#if (igual video.visibility "private")}} selected{{/if}}>Privado: solo tú y los administradores</option>
+          </select>
         </div>
         <div class="campo">
-          <label for="ev-thumbnailUrl">URL de la miniatura <span class="meta">(opcional)</span></label>
-          <input id="ev-thumbnailUrl" name="thumbnailUrl" type="url" value="{{video.thumbnailUrl}}" aria-describedby="ev-thumbnailUrl-ayuda">
-          <small class="ayuda" id="ev-thumbnailUrl-ayuda">Si la dejas vacía se conserva la miniatura actual.</small>
+          <label for="ev-archivo-video">Reemplazar el archivo del video <span class="meta">(opcional)</span></label>
+          <input id="ev-archivo-video" name="archivoVideo" type="file" accept="video/mp4,video/webm">
+          <small class="ayuda">mp4 o webm, máximo {{limites.video}} MB. Si no eliges uno se conserva el actual.</small>
+        </div>
+        <div class="campo">
+          <label for="ev-archivo-miniatura">Reemplazar la miniatura <span class="meta">(opcional)</span></label>
+          <input id="ev-archivo-miniatura" name="archivoMiniatura" type="file" accept="image/jpeg,image/png,image/webp">
+          <small class="ayuda">jpg, png o webp, máximo {{limites.thumbnail}} MB.</small>
         </div>
         <div class="dialogo-botones">
           <button class="boton-texto" type="button" value="cancelar" data-cerrar>Cancelar</button>

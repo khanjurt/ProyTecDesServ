@@ -38,6 +38,8 @@ El proyecto es un **monorepo**: en un mismo repositorio viven la **API REST** (`
 | **Nodemailer** | Servicio de envío de correos electrónicos y plantillas transaccionales (Entrega 3). |
 | **pino** + **pino-http** | Logger único del proyecto: niveles, una línea por petición, id de petición y redacción de datos sensibles. |
 | **pino-pretty** (desarrollo) | Formato legible de los logs en la terminal. |
+| **multer** | Recibe los archivos que se suben por `multipart/form-data`, en memoria (Entrega 4). |
+| **Cloudflare R2** + **@aws-sdk/client-s3** + **@aws-sdk/s3-request-presigner** | Almacenamiento de los archivos en la nube (compatible con S3) y URLs firmadas de corta duración (Entrega 4). |
 | **swagger-jsdoc** + **swagger-ui-express** | Generan la especificación OpenAPI 3 desde comentarios `@openapi` en las rutas y la sirven en `/docs`. |
 
 `jsonwebtoken` se usa para la autenticación de la entrega 2. `multer` queda reservado para la subida de archivos.
@@ -67,7 +69,7 @@ npm ci
 cp .env.example .env        # en Windows: copy .env.example .env
 ```
 
-La base de datos ya apunta al MongoDB local del siguiente paso. Solo hay que llenar las **tres variables de Google** siguiendo [Configurar el login con Google](#configurar-el-login-con-google-paso-a-paso). `JWT_SECRET` es obligatorio (el servidor no arranca sin él): el valor de ejemplo sirve para desarrollo, pero en un entorno real debe ser una cadena larga y aleatoria.
+La base de datos ya apunta al MongoDB local del siguiente paso. Hay que llenar las **variables de Cloudflare R2** siguiendo [Almacenamiento en la nube](#almacenamiento-en-la-nube-cloudflare-r2) (sin ellas no se pueden subir archivos ni correr el seed) y las **tres variables de Google** siguiendo [Configurar el login con Google](#configurar-el-login-con-google-paso-a-paso). `JWT_SECRET` es obligatorio (el servidor no arranca sin él): el valor de ejemplo sirve para desarrollo, pero en un entorno real debe ser una cadena larga y aleatoria.
 
 | Variable | Descripción | Valor por defecto |
 |---|---|---|
@@ -85,6 +87,13 @@ La base de datos ya apunta al MongoDB local del siguiente paso. Solo hay que lle
 | `EMAIL_FROM` | Remitente de los correos | `VideoHub <no-reply@videohub.com>` |
 | `VERIFY_TOKEN_TTL` | Vigencia del enlace de verificación (`s`, `m`, `h` o `d`) | `24h` |
 | `RESET_TOKEN_TTL` | Vigencia del enlace de recuperación de contraseña | `1h` |
+| `STORAGE_DRIVER` | `cloud` (Cloudflare R2, el que se evalúa) o `local` (carpeta `uploads/`, solo para desarrollar sin internet) | `cloud` |
+| `S3_ENDPOINT` | Endpoint S3 de R2: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` | Vacío (obligatorio con `cloud`) |
+| `S3_REGION` | Región; R2 usa `auto` | `auto` |
+| `S3_BUCKET` | Nombre del bucket privado | `videohub-archivos` |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Llaves del token de R2 con permiso **Object Read & Write** solo sobre el bucket | Vacías |
+| `SIGNED_URL_MINUTES` | Minutos que dura una URL firmada para ver o descargar un archivo | `5` |
+| `MAX_VIDEO_MB`, `MAX_THUMBNAIL_MB` | Tamaño máximo del archivo del video y de la miniatura | `50` y `2` |
 | `LOG_LEVEL` | Nivel mínimo del log (`fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`) | `debug` en desarrollo, `info` en producción |
 
 ### 3. Levantar la base de datos (MongoDB en Docker)
@@ -103,7 +112,7 @@ Con `docker ps` debe aparecer el contenedor `videohub-mongo`. No hay migraciones
 npm run seed
 ```
 
-Borra las colecciones y las llena con 7 usuarios (6 verificados y uno sin verificar), 6 categorías, 12 videos, 18 comentarios, 4 respuestas, 27 reacciones, 9 "me gusta" en comentarios y las notificaciones que habrían generado esas acciones (las de hace más de 3 días ya aparecen leídas). Se puede ejecutar varias veces sin errores ni duplicados.
+Borra las colecciones (y los archivos de una carga anterior en el bucket) y las llena con 7 usuarios (6 verificados y uno sin verificar), 6 categorías, 14 videos (2 de María con su archivo y su miniatura subidos al almacenamiento desde `src/seed/assets/`: **"Video de ejemplo con archivo subido"**, público, y **"Mi video privado"**), 18 comentarios, 4 respuestas, 27 reacciones, 9 "me gusta" en comentarios y las notificaciones que habrían generado esas acciones (las de hace más de 3 días ya aparecen leídas). Se puede ejecutar varias veces sin errores ni duplicados.
 
 Cuentas de prueba:
 
@@ -243,6 +252,105 @@ Al volver de Google: si ya existe un usuario con ese `googleId`, inicia su sesi�
 
 Si faltan las tres variables de Google, el servidor arranca igual (con un aviso en consola) y `/api/auth/google` responde `503`.
 
+## Almacenamiento en la nube (Cloudflare R2)
+
+Los archivos (el video y su miniatura) se guardan en **Cloudflare R2**. Lo elegimos porque:
+
+- Su plan gratuito incluye 10 GB de almacenamiento al mes y no cobra la descarga de archivos (egress), lo que importa en un proyecto de videos.
+- Es **compatible con la API de S3**: se usa el mismo SDK que en clase (`@aws-sdk/client-s3`), solo cambia el endpoint.
+- El bucket es privado y los archivos se entregan con **URLs firmadas** que vencen en unos minutos.
+
+Todo el acceso vive en [`src/services/storage.service.ts`](./src/services/storage.service.ts), con tres funciones: `guardarArchivo`, `obtenerUrl` y `eliminarArchivo`. Ningún controlador crea el cliente del SDK ni arma URLs del proveedor. La variable `STORAGE_DRIVER` elige la implementación:
+
+| `STORAGE_DRIVER` | Dónde quedan los archivos | Para qué |
+|---|---|---|
+| `cloud` (por defecto) | Bucket privado de R2 | Lo que se entrega y se evalúa |
+| `local` | Carpeta `uploads/` del proyecto (está en `.gitignore`) | Solo para desarrollar sin internet |
+
+Si R2 no responde (credenciales inválidas, sin red, bucket inexistente), el API responde **`503`** con `code: STORAGE_UNAVAILABLE`, sin detalles del proveedor, y el error queda en el log (`module: "storage"`).
+
+### Configurar R2 paso a paso
+
+1. Crea una cuenta en <https://dash.cloudflare.com> y entra a **R2 Object Storage**. La primera vez Cloudflare pide activar R2 y puede pedir un método de pago, aunque el uso quede dentro del plan gratuito.
+2. **Create bucket** → nombre `videohub-archivos` (o el que pongas en `S3_BUCKET`) → crear. Déjalo **privado**: no actives el acceso público (`r2.dev`) ni un dominio personalizado.
+3. En la página de R2, **Manage API tokens** → **Create Account API token**:
+   - Permisos: **Object Read & Write** (leer, escribir y borrar objetos; no puede crear ni borrar buckets).
+   - **Apply to specific buckets only** → elige solo `videohub-archivos`.
+   - **Create API Token**.
+4. Copia los valores que aparecen (solo se muestran una vez) al `.env`:
+   - **Access Key ID** → `S3_ACCESS_KEY_ID`
+   - **Secret Access Key** → `S3_SECRET_ACCESS_KEY`
+   - El endpoint **S3 API** (`https://<ACCOUNT_ID>.r2.cloudflarestorage.com`) → `S3_ENDPOINT`. Va sin el nombre del bucket al final.
+5. Corre `npm run seed`: debe terminar sin errores. En el dashboard, **Objects** del bucket muestra las carpetas `videos/` y `thumbnails/` con nombres `<uuid>.mp4` y `<uuid>.png`.
+
+Para comprobar que el bucket es privado, abre en el navegador `https://<ACCOUNT_ID>.r2.cloudflarestorage.com/videohub-archivos/<clave>` sin firma: R2 responde un error de autorización. Solo las URLs que genera el API (con `X-Amz-Signature`) abren el archivo, y vencen en `SIGNED_URL_MINUTES` minutos.
+
+## Archivos de los videos
+
+Cada video puede tener **un archivo de video** y **una miniatura**. Se suben aparte de los datos del video (que se crean con `POST /api/videos`, ahora sin `videoUrl` obligatorio). Los videos del seed que usan una URL externa (`videoUrl`, `thumbnailUrl`) siguen funcionando; si un video tiene archivo subido, el archivo tiene prioridad.
+
+| Método | Ruta | Quién | Respuesta |
+|---|---|---|---|
+| `POST` | `/api/videos/:id/files/:tipo` | El autor del video o un admin | `201` con los metadatos y la `url` |
+| `GET` | `/api/videos/:id/files/:tipo` | Cualquiera si el video es público; si es privado, su autor o un admin | `302` a una URL firmada |
+| `DELETE` | `/api/videos/:id/files/:tipo` | El autor del video o un admin | `200`; después, `404` |
+
+`:tipo` es `video` o `thumbnail`. El archivo va por `multipart/form-data` en el campo **`file`**.
+
+### Límites
+
+Definidos en un solo lugar, [`src/config/files.ts`](./src/config/files.ts); los tamaños se cambian desde el `.env`:
+
+| Tipo | Formatos permitidos | Tamaño máximo |
+|---|---|---|
+| `video` | mp4, webm | 50 MB (`MAX_VIDEO_MB`) |
+| `thumbnail` | jpg, png, webp | 2 MB (`MAX_THUMBNAIL_MB`) |
+
+- **multer recibe el archivo en memoria** (`memoryStorage`), así se valida antes de mandarlo a R2 y nunca se escribe en el disco del servidor.
+- **El tipo se valida por el contenido** (magic bytes, [`src/utils/file-type.ts`](./src/utils/file-type.ts)), no por la extensión ni por el `Content-Type` que manda el cliente. Un `.exe` renombrado a `.png` se rechaza.
+- **El nombre lo genera el servidor**: `videos/<uuid>.mp4` o `thumbnails/<uuid>.png`, con la extensión del tipo detectado. El nombre original se guarda solo como dato (`originalName`), así nadie puede sobrescribir otro archivo ni elegir dónde se guarda.
+- **Un archivo por tipo**: subir otro reemplaza al anterior y lo borra de R2.
+
+| Caso | Código | `code` |
+|---|---|---|
+| El archivo excede el tamaño máximo | `413` | `FILE_TOO_LARGE` |
+| El tipo no está permitido o el contenido no coincide con la extensión | `422` | `INVALID_FILE_TYPE` |
+| Falta el archivo, viene en otro campo o son varios | `400` | `FILE_REQUIRED` |
+| R2 no responde | `503` | `STORAGE_UNAVAILABLE` |
+
+Los errores de multer (`LIMIT_FILE_SIZE`, `LIMIT_UNEXPECTED_FILE`, etc.) se traducen en el middleware de errores, con el formato de siempre.
+
+### Qué se guarda en la base de datos
+
+En el video (`videoFile` y `thumbnailFile`) solo van los metadatos; el archivo vive en R2:
+
+```json
+{
+  "key": "thumbnails/2f1c9a52-6a1e-4c1b-9a43-0d8a5b1f7e21.png",
+  "originalName": "portada.png",
+  "mimeType": "image/png",
+  "size": 48213,
+  "owner": "665f1b2c9d3e4a5b6c7d8e90",
+  "uploadedAt": "2026-11-28T20:15:00.000Z",
+  "url": "/api/videos/665f1b2c9d3e4a5b6c7d8e9f/files/thumbnail"
+}
+```
+
+`url` no se guarda: el API la agrega al responder. El `GET` del video (y los listados) incluyen sus archivos con esa `url`, su tipo y su tamaño.
+
+### Públicos y privados
+
+El video tiene `visibility`: `public` (por defecto) o `private`. Sus archivos siguen la misma regla:
+
+| Visibilidad | Video y sus archivos | Sin sesión | Otro usuario | Autor o admin |
+|---|---|---|---|---|
+| `public` | Se ven en listados, detalle y archivos | ✅ | ✅ | ✅ |
+| `private` | Solo los ven su autor y los admins | `401` | `404` (no revela que existe) | ✅ |
+
+En los dos casos el archivo se entrega con un **`302` a una URL firmada de pocos minutos**: el bucket nunca es público, ni siquiera para los archivos de videos públicos. Un video privado tampoco aparece en los listados de otros usuarios, y sus comentarios salen vacíos para quien no lo puede ver.
+
+Los archivos funcionan desde un frontend en otro origen igual que el resto del API (CORS con `CORS_ORIGINS`). La subida, el reemplazo y la eliminación quedan en el log con nivel `info` (`module: "files"`), con el id de la petición, la clave y el tamaño; nunca con el contenido ni las llaves.
+
 ## Roles y permisos
 
 Hay dos roles en el campo `role` del usuario: `user` (por defecto, el de menor privilegio) y `admin`. El primer admin lo crea el seed; no existe ningún endpoint público para crearlo.
@@ -285,8 +393,10 @@ Leyenda: **Sí** = permitido; **Propio** = solo sobre lo que creó; **No** = den
 
 | Endpoint | Quién puede | Si no cumple |
 |---|---|---|
-| `GET /api/videos`, `GET /api/videos/:id` | Público | — |
-| `POST /api/videos/:id/views` | Público (registra una reproducción) | `404` si el video no existe |
+| `GET /api/videos`, `GET /api/videos/:id` | Público; un video **privado** solo su autor o un admin | Privado: `401` sin sesión, `404` con otro usuario |
+| `POST /api/videos/:id/views` | Público (registra una reproducción); privado como el `GET` | `404` si el video no existe |
+| `GET /api/videos/:id/files/:tipo` | Igual que el video (público o privado) | `401` / `404`, y `404` si no tiene ese archivo |
+| `POST`, `DELETE /api/videos/:id/files/:tipo` | Autor del video o admin | `403` |
 | `POST /api/videos` | Sesión con correo verificado | `401`; `403` con `code: EMAIL_NOT_VERIFIED` |
 | `PUT` / `PATCH` / `DELETE /api/videos/:id` | Dueño o admin | `403` |
 | `GET /api/comments`, `GET /api/comments/:id` | Público | — |
@@ -394,6 +504,16 @@ Todo lo que se hace en `/videos/:id` llama al API desde `public/js/paginas/detal
 - Un comentario se marca **(editado)** cuando `updatedAt` es distinto de `createdAt`. Los "me gusta" no cuentan, porque se guardan sin cambiar `updatedAt`.
 - **Limitación:** la miniatura no se puede quitar desde el formulario. Dejarla vacía significa "no cambiarla", porque el API no acepta un valor vacío.
 
+### Subir un video (pestaña "Subir" de Mi perfil)
+
+El formulario pide título, descripción, categoría, visibilidad, el archivo del video (obligatorio) y la miniatura (opcional). Al publicar:
+
+1. Crea el video con `POST /api/videos` (JSON).
+2. Sube el archivo y la miniatura con `POST /api/videos/:id/files/video` y `.../thumbnail` (`multipart/form-data`).
+3. Lleva al detalle del video.
+
+Si un archivo se rechaza (muy grande o de otro tipo), borra el video recién creado y muestra el error del API. En el detalle, el autor puede cambiar la visibilidad y reemplazar el archivo o la miniatura desde **Editar**.
+
 ### Mi perfil
 
 Todo lo de `/profile` llama al API desde `public/js/paginas/perfil.js`. Después de cada cambio se recarga la página.
@@ -483,7 +603,8 @@ Archivo: [`docs/api.postman_collection.json`](./docs/api.postman_collection.json
 
 1. Importa el archivo en Postman.
 2. La URL base está en la variable de colección **`baseUrl`** (`http://localhost:3000/api`); si cambia el puerto, solo se edita ahí.
-3. Ejecuta `npm run seed` antes (las peticiones usan los datos de prueba) y corre la colección **completa y en orden** con *Run collection*.
+3. **Configura la carpeta de los archivos de prueba**: en Postman, **Settings → General → Working directory → Choose** y elige la carpeta `docs/` del repositorio (la que contiene `archivos-prueba/`). Si aparece *Allow reading files outside working directory*, actívala. Sin este paso Postman manda las subidas de la carpeta **15 - Archivos** sin el archivo y todas responden `400 FILE_REQUIRED`.
+4. Ejecuta `npm run seed` antes (las peticiones usan los datos de prueba) y corre la colección **completa y en orden** con *Run collection*.
 
 Cómo maneja la sesión:
 
@@ -499,9 +620,12 @@ Cómo maneja la sesión:
 
 - **12 - Respuestas y me gusta en comentarios**: el admin comenta y María responde; responder una respuesta, un comentario de otro video o uno inexistente (`400`); "me gusta" (`201`), repetido (`409`), sin sesión (`401`) e inexistente (`404`); listar por más gustados con `likedByMe`; quitar el "me gusta" (`200`) y quitarlo otra vez (`404`); borrar el comentario principal se lleva su respuesta (`deletedReplies`).
 - **14 - Mi perfil (cambiar contraseña)** (María): sin sesión (`401`); contraseña actual incorrecta o faltante, nueva muy corta y campo extra (`400`); cambio correcto (`200`); la anterior ya no entra (`401`) y la nueva sí; al final regresa la original para poder repetir la colección.
+- **15 - Archivos** (María es la dueña y Luis el otro usuario): crear un video sin URL; subir la miniatura (`201`, nombre `uuid`, metadatos y `url`); el video la incluye; verla sin sesión (`302`); reemplazarla (clave nueva); subir el mp4; los errores: imagen de más de 2 MB (`413 FILE_TOO_LARGE`), `.exe` renombrado a `.png`, un `.txt` y una imagen como video (`422 INVALID_FILE_TYPE`), sin archivo y con otro nombre de campo (`400 FILE_REQUIRED`), tipo inválido en la URL (`400`), sin sesión (`401`) y en el video de otro usuario (`403`); hacer privado el video: sin sesión `401`, con Luis `404`, con María `302` a la URL firmada, y no aparece en el listado; eliminar la miniatura (`200`, después `404`) y al final el video, que borra su archivo del bucket.
+  - **Archivos de prueba**: están en [`docs/archivos-prueba/`](./docs/archivos-prueba/). Postman los busca en su *working directory* (paso 3). Si una subida sigue sin archivo, abre la petición, pestaña *Body*, y vuelve a seleccionar el archivo en el campo `file`. Con Newman: `newman run docs/api.postman_collection.json --working-dir docs`.
+  - Las peticiones de `302` desactivan *Automatically follow redirects* para revisar el encabezado `Location`, y las peticiones sin sesión desactivan las cookies (igual que en la carpeta 08).
 - **13 - Notificaciones** (inicia sesión con `luis@videohub.com`): Luis comenta un video de María y ella recibe `video_comment`; la marca como leída; Luis no puede marcar la de María (`404`); el "me gusta" de María aparece en las no leídas de Luis y desaparece al quitarlo; marcar todas como leídas; `limit=0` (`400`) y sin sesión (`401`). Al final borra el comentario de prueba.
 
-Está organizada por módulo (Auth, Users, Categories, Videos, Comments, Reactions, Seguridad, Verificación, Recuperación, Correo del proyecto, Respuestas y me gusta en comentarios, Notificaciones y Mi perfil) e incluye las peticiones **`ERROR ·`** con los casos de cuerpo inválido, id inexistente, id mal formado, duplicado y ruta inexistente.
+Está organizada por módulo (Auth, Users, Categories, Videos, Comments, Reactions, Seguridad, Verificación, Recuperación, Correo del proyecto, Respuestas y me gusta en comentarios, Notificaciones, Mi perfil y Archivos) e incluye las peticiones **`ERROR ·`** con los casos de cuerpo inválido, id inexistente, id mal formado, duplicado y ruta inexistente.
 
 ## Documentación del API (Swagger)
 
@@ -510,7 +634,7 @@ Está organizada por módulo (Auth, Users, Categories, Videos, Comments, Reactio
 | [`/docs`](http://localhost:3000/docs) | Swagger UI: todos los endpoints del API agrupados por módulo, con *Try it out* para probarlos |
 | [`/docs/openapi.json`](http://localhost:3000/docs/openapi.json) | La especificación OpenAPI 3.0.3 en JSON (se puede importar en Postman o Insomnia) |
 
-Las dos rutas son públicas. Están documentados los 50 endpoints del API; las vistas HTML no forman parte del API y no aparecen.
+Las dos rutas son públicas. Están documentados los 53 endpoints del API (la subida de archivos se puede probar con *Try it out*: el campo `file` aparece como selector de archivo); las vistas HTML no forman parte del API y no aparecen.
 
 ### Probar rutas protegidas desde `/docs`
 
@@ -610,6 +734,7 @@ Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de
 │   ├── models/                  # Esquemas de Mongoose: User, Category, Video, Comment, CommentLike, Reaction, Notification, Token
 │   ├── validators/              # Esquemas de Zod para validar body, params y query
 │   ├── config/
+│   │   ├── files.ts                 # Tipos y tamaños de archivo permitidos (un solo lugar)
 │   │   ├── cors.ts                  # Orígenes permitidos (CORS_ORIGINS), compartidos por todo lo que use el servidor
 │   │   ├── logger.ts                # Logger único (pino), log de peticiones e id de petición
 │   │   ├── swagger.config.ts        # Documento base de OpenAPI: info, servidores, tags, esquemas, errores y seguridad
@@ -619,6 +744,7 @@ Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de
 │   │   ├── auth.middleware.ts       # requireAuth, allowRoles, optionalAuth, requireAuthView y requireVerifiedEmail
 │   │   ├── ownership.middleware.ts  # Propiedad de recursos (dueño o admin) e ignoreBodyFields
 │   │   ├── validate.middleware.ts   # Middleware reutilizable de validación
+│   │   ├── upload.middleware.ts     # multer en memoria con el tamaño máximo de cada tipo
 │   │   ├── view-locals.middleware.ts # Enlaces de login/registro con ?next= e insignia de notificaciones sin leer
 │   │   └── error.middleware.ts      # Manejo central de errores y 404 en JSON
 │   ├── controllers/             # Parte HTTP de cada módulo: leer la petición, llamar al servicio y responder
@@ -629,15 +755,18 @@ Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de
 │   │   ├── auth-session.service.ts  # Validación del token de sesión (la usan requireAuth y optionalAuth)
 │   │   ├── comment.service.ts       # Crear, editar y borrar comentarios y sus "me gusta"
 │   │   ├── reaction.service.ts      # "Me gusta" a videos y su contador
-│   │   ├── video.service.ts         # Borrado de videos con todo lo que depende de ellos
+│   │   ├── video.service.ts         # Visibilidad de los videos y borrado con todo lo que depende de ellos
+│   │   ├── video-file.service.ts    # Subir, reemplazar, entregar y eliminar los archivos de un video
+│   │   ├── storage.service.ts       # Único acceso al almacenamiento: Cloudflare R2 (S3) o carpeta local
 │   │   ├── user.service.ts          # Borrado de usuarios (reutiliza el de videos)
 │   │   ├── mail.service.ts          # Envío de correos (Nodemailer) y sus plantillas
 │   │   └── notification.service.ts  # Crear, marcar como leídas y borrar notificaciones (nunca a uno mismo)
 │   ├── utils/
+│   │   ├── file-type.ts             # Tipo real de un archivo por sus primeros bytes (magic bytes)
 │   │   ├── redirect.ts              # Validación del destino ?next= después del login
 │   │   └── token.ts                 # Tokens de un solo uso: generación, hash, consumo y vigencia
 │   ├── routes/                  # Rutas de la API (/api) y de las vistas (views.routes.ts)
-│   └── seed/seed.ts             # Script de datos de prueba (npm run seed)
+│   └── seed/                    # Script de datos de prueba (npm run seed) y archivos de ejemplo en seed/assets/
 ├── views/                       # Plantillas Handlebars
 │   ├── layouts/                 # Layout base con navegación
 │   ├── partials/                # Piezas reutilizables (barra de navegación, tarjeta de video)
@@ -654,7 +783,8 @@ Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de
 │       ├── notificaciones.js        # Listas de notificaciones del navbar y del perfil
 │       └── paginas/                 # detalle-video.js, perfil.js y admin.js
 ├── docs/
-│   ├── api.postman_collection.json  # Colección de Postman de la API (14 carpetas)
+│   ├── api.postman_collection.json  # Colección de Postman de la API (15 carpetas)
+│   ├── archivos-prueba/             # Archivos que usa la carpeta "15 - Archivos" de Postman
 │   ├── pruebas-manuales.md          # Lista de pruebas manuales por pantalla
 │   ├── postman/                     # Copia del workspace que genera la app de Postman al sincronizar (la colección vigente es el JSON)
 │   └── diagrama-er.png              # Diagrama entidad-relación
@@ -672,7 +802,7 @@ El borrado es **físico**, y las dependencias se eliminan desde el código (sin 
 
 | Al eliminar… | Qué pasa |
 |---|---|
-| **Video** | Se borra junto con sus comentarios (y sus "me gusta"), sus reacciones y las notificaciones del video. |
+| **Video** | Primero se borran su archivo y su miniatura de R2 (si R2 no responde, `503` y no se borra nada); después sus comentarios (y sus "me gusta"), sus reacciones, las notificaciones del video y el video. |
 | **Usuario** | Se borran sus videos (con los comentarios y reacciones de esos videos), sus comentarios con sus respuestas, sus reacciones y "me gusta" (se descuentan de los contadores) y las notificaciones que recibió o generó. **Si creó categorías responde `409`**: hay que eliminarlas primero. |
 | **Categoría** | Si tiene videos responde **`409`**. Si no tiene, se borra. |
 | **Comentario** | Se borra con sus "me gusta" y notificaciones. Si es principal, también sus respuestas (`deletedReplies` dice cuántas). |

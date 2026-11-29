@@ -1,6 +1,6 @@
 /*
  * Llamadas al API desde las vistas.
- * Todas mandan y reciben JSON y usan la cookie de sesión del navegador.
+ * Mandan y reciben JSON (excepto subir, que manda un archivo) y usan la cookie de sesión del navegador.
  * Si el API responde con error, se lanza un ApiError con el mensaje y los detalles que regresó el servidor,
  * para que cada página lo muestre (ver mostrarError en ui.js).
  */
@@ -15,7 +15,10 @@ export class ApiError extends Error {
 
 async function peticion(metodo, url, cuerpo) {
   const opciones = { method: metodo, headers: {}, credentials: "same-origin" };
-  if (cuerpo !== undefined) {
+  if (cuerpo instanceof FormData) {
+    // Archivo: el navegador pone solo el Content-Type multipart/form-data
+    opciones.body = cuerpo;
+  } else if (cuerpo !== undefined) {
     opciones.headers["Content-Type"] = "application/json";
     opciones.body = JSON.stringify(cuerpo);
   }
@@ -46,3 +49,14 @@ export const api = {
   patch: (url, cuerpo) => peticion("PATCH", url, cuerpo),
   delete: (url) => peticion("DELETE", url),
 };
+
+/**
+ * Sube un archivo de un video (tipo "video" o "thumbnail") por multipart/form-data en el campo "file".
+ * Si el input se dejó vacío no hace nada.
+ */
+export async function subirArchivo(videoId, tipo, archivo) {
+  if (!archivo || archivo.size === 0) return null;
+  const formulario = new FormData();
+  formulario.append("file", archivo);
+  return peticion("POST", `/api/videos/${videoId}/files/${tipo}`, formulario);
+}

@@ -59,6 +59,7 @@ const videoFields = {
   description: text(2000, "Primeros pasos con MongoDB"),
   videoUrl: url("https://example.com/videos/mongodb.mp4"),
   thumbnailUrl: url("https://example.com/thumbs/mongodb.jpg"),
+  visibility: { type: "string", enum: ["public", "private"], default: "public", description: "private: solo lo ven el autor y los admins" },
   categoryId: { ...id, description: "Id de una categoría existente" },
 };
 const categoryFields = { name: text(50, "Tecnología", 1), description: text(300, "Programación y ciencia") };
@@ -71,7 +72,7 @@ const definition: swaggerJSDoc.OAS3Definition = {
   openapi: "3.0.3",
   info: {
     title: "VideoHub API",
-    version: "3.0.0",
+    version: "4.0.0",
     description:
       "Para probar rutas protegidas: ejecuta `POST /auth/login` (por ejemplo `admin@videohub.com` / `Admin123!`), " +
       "copia el `token` y pégalo en **Authorize** sin escribir `Bearer`. Los errores tienen la forma " +
@@ -83,6 +84,7 @@ const definition: swaggerJSDoc.OAS3Definition = {
     { name: "Auth", description: "Registro, sesión, verificación de correo, recuperación de contraseña y Google" },
     { name: "Users" },
     { name: "Videos", description: "Consultar es público; publicar exige correo verificado" },
+    { name: "Archivos", description: "Archivo del video y miniatura, guardados en el almacenamiento en la nube (Cloudflare R2)" },
     { name: "Comments" },
     { name: "Reactions", description: "Me gusta; cada usuario ve solo los suyos" },
     { name: "Categories", description: "Solo el admin las administra" },
@@ -124,14 +126,30 @@ const definition: swaggerJSDoc.OAS3Definition = {
         description: videoFields.description,
         author: ref("AuthorSnapshot"),
         category: ref("CategorySnapshot"),
-        videoUrl: videoFields.videoUrl,
+        videoUrl: { ...videoFields.videoUrl, description: "URL externa (opcional, vacía si el video se subió como archivo)" },
         thumbnailUrl: videoFields.thumbnailUrl,
+        visibility: videoFields.visibility,
+        videoFile: { allOf: [ref("VideoFile")], nullable: true, description: "Archivo del video subido (null si no tiene)" },
+        thumbnailFile: { allOf: [ref("VideoFile")], nullable: true, description: "Miniatura subida (null si no tiene)" },
         views: { type: "integer", example: 120 },
         likesCount: { type: "integer", example: 8 },
         publishedAt: date,
         updatedAt: date,
         __v: { type: "integer" },
       }),
+      VideoFile: {
+        type: "object",
+        description: "Metadatos de un archivo guardado en el almacenamiento. El archivo en sí no está en la base de datos.",
+        properties: {
+          key: { type: "string", description: "Clave en el bucket, generada por el servidor", example: "thumbnails/2f1c9a52-6a1e-4c1b-9a43-0d8a5b1f7e21.png" },
+          originalName: { type: "string", description: "Nombre con el que se subió (solo informativo)", example: "portada.png" },
+          mimeType: { type: "string", enum: ["video/mp4", "video/webm", "image/jpeg", "image/png", "image/webp"], example: "image/png" },
+          size: { type: "integer", description: "Tamaño en bytes", example: 48213 },
+          owner: { ...id, description: "Quién lo subió" },
+          uploadedAt: date,
+          url: { type: "string", description: "Ruta del API para verlo o descargarlo (redirige a una URL firmada)", example: "/api/videos/665f1b2c9d3e4a5b6c7d8e9f/files/thumbnail" },
+        },
+      },
       VideoViews: { type: "object", required: ["views"], properties: { views: { type: "integer", minimum: 1, example: 1521 } } },
       Pagination: { type: "object", properties: { page: { type: "integer" }, limit: { type: "integer" }, total: { type: "integer" }, pages: { type: "integer" } } },
       VideoList: { type: "object", properties: { data: { type: "array", items: ref("Video") }, pagination: ref("Pagination") } },
@@ -194,7 +212,7 @@ const definition: swaggerJSDoc.OAS3Definition = {
         { currentPassword: { type: "string", format: "password", description: "Obligatoria si la cuenta ya tiene contraseña", example: "Usuario123!" }, newPassword: { ...password, example: "NuevaClave456!" } },
         ["newPassword"]
       ),
-      VideoInput: input(videoFields, ["title", "videoUrl", "categoryId"]),
+      VideoInput: input(videoFields, ["title", "categoryId"]),
       VideoPatchInput: partial(videoFields),
       CategoryInput: input(categoryFields, ["name"]),
       CategoryPatchInput: partial(categoryFields),
@@ -212,6 +230,13 @@ const definition: swaggerJSDoc.OAS3Definition = {
       CommentId: idParam("Id del comentario"),
       ReactionId: idParam("Id de la reacción"),
       NotificationId: idParam("Id de la notificación"),
+      FileType: {
+        in: "path",
+        name: "tipo",
+        required: true,
+        description: "`video` (el archivo del video) o `thumbnail` (la miniatura)",
+        schema: { type: "string", enum: ["video", "thumbnail"] },
+      },
     },
     responses: {
       ValidationError: error("Datos inválidos", "Datos inválidos", { details: [{ field: "email", message: "Debe ser un correo válido" }] }),
@@ -222,6 +247,14 @@ const definition: swaggerJSDoc.OAS3Definition = {
       Conflict: error("Valor duplicado o recurso en uso", "Ya existe un registro con esos datos"),
       InvalidToken: error("Token inválido, expirado o ya usado", "Token de verificación inválido, expirado o ya utilizado"),
       MethodNotAllowed: error("Las reacciones no se editan", "Las reacciones no se pueden editar; elimínela y cree otra"),
+      FileRequired: error("Falta el archivo o viene en otro campo", 'Falta el archivo: envíalo por multipart/form-data en el campo "file"', { code: "FILE_REQUIRED" }),
+      FileTooLarge: error("El archivo excede el tamaño máximo", "El archivo excede el tamaño máximo permitido", { code: "FILE_TOO_LARGE" }),
+      InvalidFileType: error(
+        "El tipo no está permitido o el contenido no coincide con la extensión",
+        "Tipo de archivo no permitido. Para thumbnail se aceptan: image/jpeg, image/png, image/webp",
+        { code: "INVALID_FILE_TYPE" }
+      ),
+      StorageUnavailable: error("El almacenamiento en la nube no respondió", "El almacenamiento de archivos no está disponible, intenta más tarde", { code: "STORAGE_UNAVAILABLE" }),
       GoogleNotConfigured: error("Google no está configurado", "El inicio de sesión con Google no está configurado en el servidor"),
     },
   },

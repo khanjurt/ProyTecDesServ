@@ -15,6 +15,8 @@ import { httpLogger, bindRequestContext } from "./config/logger.js";
 import { authLinks, notificationBadge } from "./middleware/view-locals.middleware.js";
 import swaggerUi from "swagger-ui-express";
 import { swaggerSpec } from "./config/swagger.config.js";
+import { usaAlmacenamientoLocal, CARPETA_LOCAL } from "./services/storage.service.js";
+import { REGLAS_ARCHIVO } from "./config/files.js";
 
 const app = express();
 
@@ -39,12 +41,16 @@ app.engine(
         }).format(date);
       },
       igual: (a: unknown, b: unknown) => String(a) === String(b),
+      // {{#if (o a b)}}: verdadero si alguno de los dos tiene valor
+      o: (a: unknown, b: unknown) => Boolean(a) || Boolean(b),
       // "1 notificación sin leer" / "3 notificaciones sin leer"
       plural: (n: unknown, singular: unknown, plural: unknown) => `${Number(n)} ${Number(n) === 1 ? singular : plural}`,
     },
   }),
 );
 app.set("view engine", "handlebars");
+// Tamaños maximos de archivo para los textos de ayuda de los formularios (vienen de src/config/files.ts)
+app.locals.limites = { video: REGLAS_ARCHIVO.video.maxMb, thumbnail: REGLAS_ARCHIVO.thumbnail.maxMb };
 app.set("views", path.join(rootDir, "views"));
 
 // Primero va el log de peticiones, se le asigna el id (X-Request-Id) y registra una linea al terminar cada peticion
@@ -62,6 +68,12 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(passport.initialize());
 app.use(express.static(path.join(rootDir, "public")));
+
+// Solo en modo local (STORAGE_DRIVER=local) los archivos subidos se sirven desde la carpeta uploads/.
+// En la nube nunca se usa: los archivos se entregan con URLs firmadas (ver storage.service).
+if (usaAlmacenamientoLocal()) {
+  app.use("/uploads", express.static(CARPETA_LOCAL));
+}
 
 // optionalAuth permite que las vistas y layout reconozcan si el usuario tiene sesión activa
 app.use(optionalAuth);

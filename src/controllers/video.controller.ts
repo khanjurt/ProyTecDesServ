@@ -2,6 +2,8 @@ import type { Request, Response } from "express";
 import { VideoModel } from "../models/Video.model";
 import { CategoryModel } from "../models/Category.model";
 import * as videoService from "../services/video.service";
+import * as videoFileService from "../services/video-file.service";
+import type { TipoArchivo } from "../config/files";
 import { AppError } from "../middleware/error.middleware";
 
 export function videoFilter(query: { search?: string; category?: string; author?: string }) {
@@ -15,9 +17,10 @@ export function videoFilter(query: { search?: string; category?: string; author?
   return filter;
 }
 
-export const getAllVideos = async ( _req: Request, res: Response) => {
+export const getAllVideos = async (req: Request, res: Response) => {
   const query = res.locals.query ?? {};
-  const filter = videoFilter(query);
+  // Solo los videos que puede ver quien consulta, para los privados unicamente su autor o un admin
+  const filter = { ...videoFilter(query), ...videoService.filtroVisibles(req.user) };
   const sortField = query.sort === "views" ? "views" : "publishedAt";
   const sortDirection = query.order === "asc" ? 1 : -1;
   const page = query.page ?? 1;
@@ -48,8 +51,7 @@ export const createVideo = async (req: Request, res: Response) => {
 // GET /api/videos/:id solo consulta: no suma vistas (un GET no debe cambiar datos y se repite sin efectos al
 // recargar, en Postman o en Swagger). Las reproducciones se registran con POST /api/videos/:id/views.
 export const getVideoById = async (req: Request, res: Response) => {
-  const video = await VideoModel.findById(req.params.id);
-  if (!video) throw new AppError(404, "Video no encontrado");
+  const video = await videoService.buscarVideoVisible(String(req.params.id), req.user);
   res.status(200).json(video);
 };
 
@@ -57,6 +59,7 @@ export const getVideoById = async (req: Request, res: Response) => {
 // Registra una reproducción: suma 1 a views en una sola operación atómica ($inc), así dos reproducciones al mismo
 // tiempo no se pisan. No cambia updatedAt porque reproducir no es editar el video.
 export const addVideoView = async (req: Request, res: Response) => {
+  await videoService.buscarVideoVisible(String(req.params.id), req.user);
   const video = await VideoModel.findByIdAndUpdate(
     req.params.id,
     { $inc: { views: 1 } },
@@ -80,6 +83,27 @@ export const patchVideo = async (req: Request, res: Response) => {
 export const deleteVideo = async (req: Request, res: Response) => {
   await videoService.deleteVideo(String(req.params.id));
   res.status(200).json({ message: "Video eliminado correctamente" });
+};
+
+// POST /api/videos/:id/files/:tipo (multipart/form-data, campo "file")
+// Sube o reemplaza el archivo del video o su miniatura. multer ya dejó el archivo en req.file.
+export const uploadVideoFile = async (req: Request, res: Response) => {
+  const archivo = await videoFileService.subirArchivo(String(req.params.id), req.params.tipo as TipoArchivo, req.file, req.user!);
+  res.status(201).json(archivo);
+};
+
+// GET /api/videos/:id/files/:tipo
+// Redirige (302) a la URL firmada del archivo. Si el video es privado, aplica las mismas reglas que el video.
+export const getVideoFile = async (req: Request, res: Response) => {
+  const video = await videoService.buscarVideoVisible(String(req.params.id), req.user);
+  const url = await videoFileService.urlParaDescargar(video, req.params.tipo as TipoArchivo);
+  res.redirect(302, url);
+};
+
+// DELETE /api/videos/:id/files/:tipo
+export const deleteVideoFile = async (req: Request, res: Response) => {
+  await videoFileService.eliminarArchivoDeVideo(String(req.params.id), req.params.tipo as TipoArchivo);
+  res.status(200).json({ message: "Archivo eliminado correctamente" });
 };
 
 async function updateVideoData(id: string, input: Record<string, any>) {

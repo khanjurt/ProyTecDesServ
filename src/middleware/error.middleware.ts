@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import multer from 'multer';
 import { getLogger, getRequestId, sanitizeUrl } from '../config/logger.js';
 
 export interface ErrorDetail {
@@ -62,6 +63,18 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
     status = 400;
     message = "Datos inválidos";
     details = Object.keys(err.errors).map((field) => ({ field, message: String(err.errors[field].message) }));
+  } else if (err instanceof multer.MulterError) {
+    // Errores de multer al recibir el archivo (la de subidas multipart/form-data)
+    if (err.code === "LIMIT_FILE_SIZE") {
+      status = 413;
+      message = "El archivo excede el tamaño máximo permitido";
+      code = "FILE_TOO_LARGE";
+    } else {
+      // LIMIT_UNEXPECTED_FILE (cuando hay otro nombre de campo o más de un archivo), LIMIT_FILE_COUNT, etc.
+      status = 400;
+      message = 'Envía un solo archivo en el campo "file"';
+      code = "FILE_REQUIRED";
+    }
   } else if (err?.type === "entity.parse.failed") {
     // JSON mal formado en el body
     status = 400;
