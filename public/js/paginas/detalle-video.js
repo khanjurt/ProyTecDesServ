@@ -105,6 +105,34 @@ document.getElementById("eliminar-video")?.addEventListener("click", async () =>
   }
 });
 
+/* ---------- 4.1 Transcripción con Groq Whisper ---------- */
+
+const botonTranscribir = document.getElementById("generar-transcripcion");
+botonTranscribir?.addEventListener("click", async () => {
+  const textoOriginal = botonTranscribir.textContent;
+  botonTranscribir.disabled = true;
+  botonTranscribir.textContent = "Transcribiendo…";
+  try {
+    const { transcription } = await api.post(`/api/videos/${videoId}/transcription`, {});
+    const textoEl = document.getElementById("transcripcion-texto");
+    const metaEl = document.getElementById("transcripcion-meta");
+    if (textoEl) {
+      textoEl.classList.remove("vacio");
+      textoEl.textContent = transcription.text || "(Sin voz detectada en el audio)";
+    }
+    if (metaEl) {
+      metaEl.textContent = `Idioma: ${transcription.language} · Modelo: ${transcription.model} · Recién generada`;
+    }
+    botonTranscribir.textContent = "Regenerar transcripción";
+    aviso("Transcripción generada y guardada.");
+  } catch (error) {
+    mostrarError(error);
+    botonTranscribir.textContent = textoOriginal;
+  } finally {
+    botonTranscribir.disabled = false;
+  }
+});
+
 /* ---------- 5. Comentarios ---------- */
 
 const lista = document.getElementById("comentarios-lista");
