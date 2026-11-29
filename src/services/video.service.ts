@@ -5,6 +5,8 @@ import { CommentLikeModel } from "../models/CommentLike.model.js";
 import { ReactionModel } from "../models/Reaction.model.js";
 import { NotificationModel } from "../models/Notification.model.js";
 import { AppError } from "../middleware/error.middleware.js";
+import { puedeVerVideo } from "../middleware/ownership.middleware.js";
+import { eliminarArchivo } from "./storage.service.js";
 
 /*
  * Borrado de videos en un solo lugar. Lo usan DELETE /api/videos/:id y el borrado de un usuario
@@ -12,6 +14,37 @@ import { AppError } from "../middleware/error.middleware.js";
  */
 
 type Id = Types.ObjectId | string;
+type Usuario = { _id: unknown; role: string } | null | undefined;
+
+/**
+ * Filtro de MongoDB con los videos que el usuario puede ver en un listado: el admin ve todos, un usuario ve los
+ * publicos y los suyos, y sin sesion solo los publicos. Se usa $ne para que cuenten como publicos los videos
+ * guardados antes de que existiera el campo visibility.
+ */
+export function filtroVisibles(user: Usuario): Record<string, unknown> {
+  if (user?.role === "admin") return {};
+  if (user) return { $or: [{ visibility: { $ne: "private" } }, { "author.userId": user._id }] };
+  return { visibility: { $ne: "private" } };
+}
+
+// Busca un video que el usuario pueda ver. Si este no existe da un 404. Si es privado: cuando esta sin sesion 
+// da 401 y con sesión de otro usuario da 404
+
+export async function buscarVideoVisible(id: Id, user: Usuario) {
+  const video = await VideoModel.findById(id);
+  if (!video) throw new AppError(404, "Video no encontrado");
+  if (!puedeVerVideo(video, user)) {
+    if (!user) throw new AppError(401, "Inicia sesión para ver este video", undefined, "UNAUTHORIZED");
+    throw new AppError(404, "Video no encontrado");
+  }
+  return video;
+}
+
+// Evalua si existe el video y el usuario lo puede ver, Para comentar o dar "me gusta" (400 si no, como un id inexistente)
+export async function esVideoVisible(id: Id, user: Usuario): Promise<boolean> {
+  const video = await VideoModel.findById(id).select("visibility author");
+  return video !== null && puedeVerVideo(video, user);
+}
 
 /**
  * Borra lo que depende de los videos indicados: sus comentarios (con sus "me gusta"), sus reacciones y sus
@@ -30,11 +63,17 @@ export async function deleteVideoDependents(videoIds: Id[]): Promise<Types.Objec
 }
 
 /**
- * Borra varios videos con todo lo que depende de ellos (primero lo que depende, después los videos).
+ * Borra varios videos con todo lo que depende de ellos (sus archivos, después lo que depende y al final los videos).
  * Es el único lugar que borra documentos de videos: cualquier limpieza extra al borrar un video va aquí.
  */
 export async function deleteVideosWithDependents(videoIds: Id[]): Promise<void> {
   if (videoIds.length === 0) return;
+  // Primero los archivos del almacenamiento: si la nube no responde (503) no se borra nada de la base de datos
+  const conArchivos = await VideoModel.find({ _id: { $in: videoIds } }).select("videoFile thumbnailFile");
+  for (const video of conArchivos) {
+    if (video.videoFile) await eliminarArchivo(video.videoFile.key);
+    if (video.thumbnailFile) await eliminarArchivo(video.thumbnailFile.key);
+  }
   await deleteVideoDependents(videoIds);
   await VideoModel.deleteMany({ _id: { $in: videoIds } });
 }

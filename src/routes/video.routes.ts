@@ -7,12 +7,16 @@ import {
   updateVideo,
   patchVideo,
   deleteVideo,
+  uploadVideoFile,
+  getVideoFile,
+  deleteVideoFile,
 } from "../controllers/video.controller";
+import { recibirArchivo } from "../middleware/upload.middleware.js";
 import { validate } from "../middleware/validate.middleware";
 import { requireAuth, requireVerifiedEmail } from "../middleware/auth.middleware.js";
 import { ignoreBodyFields, videoOwnerOrAdmin } from "../middleware/ownership.middleware.js";
 import { idParams } from "../validators/common";
-import { createVideoBody, listVideosQuery, patchVideoBody, putVideoBody } from "../validators/video.validators";
+import { createVideoBody, listVideosQuery, patchVideoBody, putVideoBody, videoFileParams } from "../validators/video.validators";
  
 const router = Router();
  
@@ -27,7 +31,7 @@ router
    *   get:
    *     tags: [Videos]
    *     summary: Lista paginada de videos con búsqueda y filtros
-   *     description: Público.
+   *     description: Público. Sin sesión solo trae los videos públicos; con sesión, también los privados propios; un admin ve todos.
    *     parameters:
    *       - in: query
    *         name: search
@@ -104,7 +108,10 @@ router
    *   get:
    *     tags: [Videos]
    *     summary: Detalle de un video
-   *     description: Público. Solo consulta, no suma vistas; las reproducciones se registran con `POST /videos/{id}/views`.
+   *     description: >-
+   *       Público si el video es público. Un video privado solo lo ven su autor y los admins: sin sesión responde 401
+   *       y con la sesión de otro usuario 404 (no revela que existe). Solo consulta, no suma vistas; las reproducciones
+   *       se registran con `POST /videos/{id}/views`.
    *     parameters:
    *       - $ref: '#/components/parameters/VideoId'
    *     responses:
@@ -114,6 +121,7 @@ router
    *           application/json:
    *             schema: { $ref: '#/components/schemas/Video' }
    *       400: { $ref: '#/components/responses/ValidationError' }
+   *       401: { $ref: '#/components/responses/Unauthorized' }
    *       404: { $ref: '#/components/responses/NotFound' }
    */
   .get(validate({ params: idParams }), getVideoById)
@@ -181,7 +189,7 @@ router
    *   delete:
    *     tags: [Videos]
    *     summary: Elimina un video
-   *     description: '**El autor del video o un admin** (403 para los demás). Borra también sus comentarios y reacciones.'
+   *     description: '**El autor del video o un admin** (403 para los demás). Borra también sus comentarios, reacciones y sus archivos del almacenamiento.'
    *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
    *     parameters:
    *       - $ref: '#/components/parameters/VideoId'
@@ -196,6 +204,7 @@ router
    *       401: { $ref: '#/components/responses/Unauthorized' }
    *       403: { $ref: '#/components/responses/Forbidden' }
    *       404: { $ref: '#/components/responses/NotFound' }
+   *       503: { $ref: '#/components/responses/StorageUnavailable' }
    */
   .delete(requireAuth, videoOwnerOrAdmin, validate({ params: idParams }), deleteVideo);
 
@@ -220,5 +229,102 @@ router
  *       404: { $ref: '#/components/responses/NotFound' }
  */
 router.post("/:id/views", validate({ params: idParams }), addVideoView);
+
+// Archivos del video: tipo "video" (el archivo del video) o "thumbnail" (la miniatura).
+// Ver es público si el video es público; subir y eliminar, solo el autor o un admin.
+router
+  .route("/:id/files/:tipo")
+  /**
+   * @openapi
+   * /videos/{id}/files/{tipo}:
+   *   post:
+   *     tags: [Archivos]
+   *     summary: Sube o reemplaza el archivo del video o su miniatura
+   *     description: >-
+   *       **El autor del video o un admin** (403 para los demás). El archivo va por `multipart/form-data` en el campo `file`.
+   *
+   *       - `video`: mp4 o webm, máximo **50 MB** (`MAX_VIDEO_MB`).
+   *       - `thumbnail`: jpg, png o webp, máximo **2 MB** (`MAX_THUMBNAIL_MB`).
+   *
+   *       El tipo se valida por el contenido del archivo (magic bytes), no por la extensión. Se guarda con un nombre
+   *       generado por el servidor (`<carpeta>/<uuid>.<ext>`); si el video ya tenía un archivo de ese tipo, se reemplaza
+   *       y el anterior se borra del almacenamiento.
+   *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+   *     parameters:
+   *       - $ref: '#/components/parameters/VideoId'
+   *       - $ref: '#/components/parameters/FileType'
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         multipart/form-data:
+   *           schema:
+   *             type: object
+   *             required: [file]
+   *             properties:
+   *               file: { type: string, format: binary, description: 'video: mp4/webm ≤ 50 MB · thumbnail: jpg/png/webp ≤ 2 MB' }
+   *     responses:
+   *       201:
+   *         description: Archivo guardado
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/VideoFile' }
+   *       400: { $ref: '#/components/responses/FileRequired' }
+   *       401: { $ref: '#/components/responses/Unauthorized' }
+   *       403: { $ref: '#/components/responses/Forbidden' }
+   *       404: { $ref: '#/components/responses/NotFound' }
+   *       413: { $ref: '#/components/responses/FileTooLarge' }
+   *       422: { $ref: '#/components/responses/InvalidFileType' }
+   *       503: { $ref: '#/components/responses/StorageUnavailable' }
+   */
+  .post(requireAuth, validate({ params: videoFileParams }), videoOwnerOrAdmin, recibirArchivo, uploadVideoFile)
+  /**
+   * @openapi
+   * /videos/{id}/files/{tipo}:
+   *   get:
+   *     tags: [Archivos]
+   *     summary: Ve o descarga un archivo del video
+   *     description: >-
+   *       Redirige (302) a una **URL firmada** que vence en unos minutos (`SIGNED_URL_MINUTES`); el archivo llega con el
+   *       Content-Type con el que se subió. Los archivos de un video **público** se ven sin sesión. Los de un video
+   *       **privado**, solo su autor o un admin: sin sesión 401 y con la sesión de otro usuario 404.
+   *     parameters:
+   *       - $ref: '#/components/parameters/VideoId'
+   *       - $ref: '#/components/parameters/FileType'
+   *     responses:
+   *       302:
+   *         description: Redirección a la URL firmada del archivo
+   *         headers:
+   *           Location: { schema: { type: string }, description: URL firmada (temporal) del archivo }
+   *       400: { $ref: '#/components/responses/ValidationError' }
+   *       401: { $ref: '#/components/responses/Unauthorized' }
+   *       404: { $ref: '#/components/responses/NotFound' }
+   *       503: { $ref: '#/components/responses/StorageUnavailable' }
+   */
+  .get(validate({ params: videoFileParams }), getVideoFile)
+  /**
+   * @openapi
+   * /videos/{id}/files/{tipo}:
+   *   delete:
+   *     tags: [Archivos]
+   *     summary: Elimina un archivo del video
+   *     description: '**El autor del video o un admin** (403 para los demás). Lo borra del almacenamiento y del video; después responde 404.'
+   *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+   *     parameters:
+   *       - $ref: '#/components/parameters/VideoId'
+   *       - $ref: '#/components/parameters/FileType'
+   *     responses:
+   *       200:
+   *         description: Archivo eliminado
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/Message' }
+   *             example: { message: 'Archivo eliminado correctamente' }
+   *       400: { $ref: '#/components/responses/ValidationError' }
+   *       401: { $ref: '#/components/responses/Unauthorized' }
+   *       403: { $ref: '#/components/responses/Forbidden' }
+   *       404: { $ref: '#/components/responses/NotFound' }
+   *       503: { $ref: '#/components/responses/StorageUnavailable' }
+   */
+  .delete(requireAuth, validate({ params: videoFileParams }), videoOwnerOrAdmin, deleteVideoFile);
 
 export default router;

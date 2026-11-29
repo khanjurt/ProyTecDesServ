@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { ReactionModel } from "../models/Reaction.model";
 import { AppError } from "../middleware/error.middleware";
 import * as reactionService from "../services/reaction.service";
+import { esVideoVisible } from "../services/video.service";
 
 //Lista privada, los usuarios solo pueden ver sus propias reacciones, el admin puede verlas todas
 export const getAllReactions = async (req: Request, res: Response) => {
@@ -23,6 +24,7 @@ export const getAllReactions = async (req: Request, res: Response) => {
 // El dueño de la reacción es el usuario con sesión, nunca viene del body (ver reaction.service)
 export const createReaction = async (req: Request, res: Response) => {
   const { video, type } = req.body;
+  if (!(await esVideoVisible(video, req.user))) throw AppError.invalidReference("video", "El video especificado no existe");
   res.status(201).json(await reactionService.addReaction({ videoId: video, type, user: req.user! }));
 };
 

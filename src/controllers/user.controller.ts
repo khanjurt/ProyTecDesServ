@@ -8,6 +8,7 @@ import { NotificationModel } from "../models/Notification.model";
 import { AppError } from "../middleware/error.middleware";
 import { clearSessionCookie } from "../config/session.js";
 import * as userService from "../services/user.service";
+import { filtroVisibles } from "../services/video.service";
 import { getLogger } from "../config/logger.js";
 
 const SALT_ROUNDS = 10;
@@ -37,7 +38,8 @@ export const getUserVideos = async (req: Request, res: Response) => {
   const user = await UserModel.findById(req.params.id);
   if (!user) throw new AppError(404, "Usuario no encontrado");
 
-  const videos = await VideoModel.find({ "author.userId": user._id }).sort({ publishedAt: -1 });
+  // Los privados solo los ve su autor o un admin
+  const videos = await VideoModel.find({ "author.userId": user._id, ...filtroVisibles(req.user) }).sort({ publishedAt: -1 });
   res.json(videos);
 };
 

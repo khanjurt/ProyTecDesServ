@@ -4,6 +4,7 @@ import { CommentModel } from "../models/Comment.model";
 import { CommentLikeModel } from "../models/CommentLike.model";
 import { AppError } from "../middleware/error.middleware";
 import * as commentService from "../services/comment.service";
+import { esVideoVisible } from "../services/video.service";
 
 const ORDENES = {
   recent: { createdAt: -1 },
@@ -38,6 +39,11 @@ export const getAllComments = async (req: Request, res: Response) => {
   const filter: Record<string, any> = {};
 
   if (query.video) {
+    // Los comentarios de un video privado solo los ve quien puede ver el video, para los demás la lista sale vacía, igual que la de un video que no existe
+    if (!(await esVideoVisible(query.video, req.user))) {
+      res.status(200).json([]);
+      return;
+    }
     filter.video = query.video;
   }
 
@@ -83,6 +89,7 @@ export const getCommentById = async (req: Request, res: Response) => {
 // Las reglas (video existente, respuestas de un nivel), las notificaciones y el correo viven en comment.service.
 export const createComment = async (req: Request, res: Response) => {
   const { video, content, parent } = req.body;
+  if (!(await esVideoVisible(video, req.user))) throw AppError.invalidReference("video", "El video especificado no existe");
   const comment = await commentService.createComment({ videoId: video, content, parentId: parent, author: req.user! });
   res.status(201).json(comment);
 };
