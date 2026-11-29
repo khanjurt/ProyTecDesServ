@@ -3,15 +3,56 @@
  *  - Reenviar el correo de verificación.
  *  - Editar el perfil y cambiar (o crear) la contraseña.
  *  - Eliminar la cuenta.
+ *  - Subir un video nuevo con su archivo y su miniatura.
  *  - Eliminar videos desde "Mis videos" (Editar lleva al detalle del video).
  *  - Pestaña de notificaciones.
  * Después de cada cambio se recarga la página, así todo lo que se ve viene del servidor.
  */
-import { api } from "../api.js";
+import { api, subirArchivo } from "../api.js";
 import { aviso, mostrarError, datosDe, conectarDialogo } from "../ui.js";
 import { cargarNotificaciones, conectarLista, marcarTodas } from "../notificaciones.js";
 
 const userId = document.getElementById("perfil").dataset.userId;
+
+/* ---------- Subir un video ---------- */
+
+const formularioSubir = document.getElementById("form-subir");
+if (formularioSubir) {
+  // Las zonas de archivo ocultan el input: se muestra el nombre del archivo elegido
+  formularioSubir.querySelectorAll('input[type="file"]').forEach((input) => {
+    input.addEventListener("change", () => {
+      const texto = input.closest(".zona-archivo").querySelector("[data-nombre-archivo]");
+      if (input.files[0]) texto.textContent = input.files[0].name;
+    });
+  });
+
+  formularioSubir.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const { archivoVideo, archivoMiniatura, ...datos } = datosDe(formularioSubir);
+    if (!archivoVideo || archivoVideo.size === 0) {
+      aviso("Elige el archivo del video.", "error");
+      return;
+    }
+
+    const boton = document.getElementById("boton-publicar");
+    boton.disabled = true;
+    boton.textContent = "Subiendo…";
+    let video = null;
+    try {
+      // 1. Se crea el video con sus datos y 2. se suben sus archivos
+      video = await api.post("/api/videos", datos);
+      await subirArchivo(video._id, "video", archivoVideo);
+      await subirArchivo(video._id, "thumbnail", archivoMiniatura);
+      location.href = `/videos/${video._id}`;
+    } catch (error) {
+      // Si el archivo no se pudo subir, se borra el video recién creado para no dejarlo sin archivo
+      if (video) await api.delete(`/api/videos/${video._id}`).catch(() => {});
+      mostrarError(error, formularioSubir);
+      boton.disabled = false;
+      boton.textContent = "Publicar video";
+    }
+  });
+}
 
 /* ---------- Reenviar el correo de verificación ---------- */
 

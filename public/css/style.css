@@ -135,6 +135,7 @@ textarea { resize: vertical; }
 .contador { display: inline-block; min-width: 22px; padding: 0 8px; border-radius: 999px; background: var(--azul-100); color: var(--azul-600); font-size: .78rem; font-weight: 700; line-height: 1.6; text-align: center; }
 .contador-alerta { background: var(--rojo); color: #fff; }
 .etiqueta { display: inline-block; background: var(--azul-100); color: var(--azul-600); padding: 1px 10px; border-radius: 12px; font-size: .8rem; }
+.etiqueta-privado { background: #ece9f6; color: #4b3f8a; font-weight: 600; vertical-align: middle; }
 .etiqueta-admin { margin-left: 8px; vertical-align: middle; background: #fff4d6; color: #8a5a00; font-weight: 600; }
 .etiquetas { display: flex; gap: 8px; flex-wrap: wrap; }
 .meta { margin: 2px 0; font-size: .85rem; color: var(--texto-suave); }
@@ -388,3 +389,6 @@ button:disabled { opacity: .65; cursor: not-allowed; }
 /* Lista de notificaciones vacía o cargando */
 .notif-vacia { list-style: none; padding: 10px 8px; color: var(--texto-suave); font-size: .9rem; }
 .comentario-form { display: grid; gap: 8px; margin: 8px 0 4px; }
+
+/* Detalle de un video que todavía no tiene archivo */
+.sin-video { display: grid; place-items: center; aspect-ratio: 16 / 9; background: #111; color: #ddd; border-radius: inherit; }

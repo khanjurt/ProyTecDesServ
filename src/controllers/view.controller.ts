@@ -6,11 +6,14 @@ import { ReactionModel } from "../models/Reaction.model";
 import { UserModel } from "../models/User.model";
 import { AppError } from "../middleware/error.middleware";
 import { videoFilter } from "./video.controller";
+import { filtroVisibles } from "../services/video.service";
+import { puedeVerVideo } from "../middleware/ownership.middleware";
+import { loginUrl } from "../utils/redirect";
 
 
 // GET / 
-export const home = async (_req: Request, res: Response) => {
-  const videos = await VideoModel.find().sort({ publishedAt: -1 }).limit(6).lean();
+export const home = async (req: Request, res: Response) => {
+  const videos = await VideoModel.find(filtroVisibles(req.user)).sort({ publishedAt: -1 }).limit(6).lean();
   const categorias = await CategoryModel.find().sort({ name: 1 }).lean();
   res.render("home", { title: "VideoHub", videos, categorias });
 };
@@ -35,9 +38,9 @@ export function urlListado(filtros: { search?: string; category?: string; sort?:
   return query ? `/videos?${query}` : "/videos";
 }
 
-export const listVideos = async (_req: Request, res: Response) => {
+export const listVideos = async (req: Request, res: Response) => {
   const { search = "", category, sort, page } = res.locals.query;
-  const filter = videoFilter(res.locals.query);
+  const filter = { ...videoFilter(res.locals.query), ...filtroVisibles(req.user) };
 
   const [total, categorias] = await Promise.all([
     VideoModel.countDocuments(filter),
@@ -77,6 +80,14 @@ export const videoDetail = async (req: Request, res: Response) => {
   if (!video) throw new AppError(404, "Video no encontrado");
 
   const user = req.user;
+  // Video privado: sin sesión se pide iniciar sesión; con la sesión de otro usuario, 404 (igual que el API)
+  if (!puedeVerVideo(video, user)) {
+    if (!user) {
+      res.redirect(loginUrl(req.originalUrl));
+      return;
+    }
+    throw new AppError(404, "Video no encontrado");
+  }
   const puedeEditar = Boolean(user && (user.role === "admin" || String(video.author.userId) === String(user._id)));
 
   const [totalComentarios, miReaccion, categorias] = await Promise.all([
@@ -109,7 +120,7 @@ export const publicProfile = async (req: Request, res: Response) => {
   const perfil = await UserModel.findById(req.params.id).select("username description profileImage role createdAt").lean();
   if (!perfil) throw new AppError(404, "Usuario no encontrado");
 
-  const videos = await VideoModel.find({ "author.userId": perfil._id }).sort({ publishedAt: -1 }).lean();
+  const videos = await VideoModel.find({ "author.userId": perfil._id, ...filtroVisibles(req.user) }).sort({ publishedAt: -1 }).lean();
   const totales = videos.reduce(
     (suma: { vistas: number; meGusta: number }, v: { views?: number; likesCount?: number }) => ({ vistas: suma.vistas + (v.views ?? 0), meGusta: suma.meGusta + (v.likesCount ?? 0) }),
     { vistas: 0, meGusta: 0 }

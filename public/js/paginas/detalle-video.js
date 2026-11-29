@@ -6,7 +6,7 @@
  *  4. Editar y eliminar el video (solo el autor o un admin ven los botones; el API también lo revisa).
  *  5. Comentarios: listar, ordenar, publicar, responder, editar, eliminar y "me gusta".
  */
-import { api } from "../api.js";
+import { api, subirArchivo } from "../api.js";
 import { sesion, aviso, mostrarError, datosDe, escapar, fechaCorta, conectarDialogo } from "../ui.js";
 
 const pagina = document.getElementById("detalle-video");
@@ -75,13 +75,20 @@ if (botonEditar && dialogoEditar) {
   const formulario = conectarDialogo(botonEditar, dialogoEditar);
   formulario.addEventListener("submit", async (evento) => {
     evento.preventDefault();
-    const datos = datosDe(formulario);
-    if (!datos.thumbnailUrl) delete datos.thumbnailUrl; // vacía = conservar la miniatura actual
+    // Los archivos no van en el JSON: se suben aparte, después de guardar los datos
+    const { archivoVideo, archivoMiniatura, ...datos } = datosDe(formulario);
+    const boton = formulario.querySelector('[type="submit"]');
+    boton.disabled = true;
+    boton.textContent = "Guardando…";
     try {
       await api.patch(`/api/videos/${videoId}`, datos);
+      await subirArchivo(videoId, "video", archivoVideo);
+      await subirArchivo(videoId, "thumbnail", archivoMiniatura);
       location.reload(); // la página se vuelve a generar con los datos guardados
     } catch (error) {
       mostrarError(error, formulario);
+      boton.disabled = false;
+      boton.textContent = "Guardar cambios";
     }
   });
   // Desde "Editar" en Mis videos del perfil se llega con #editar
