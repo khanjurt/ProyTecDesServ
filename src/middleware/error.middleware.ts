@@ -24,6 +24,15 @@ export class AppError extends Error {
   }
 }
 
+
+ // Campos que causaron un error de índice único de MongoDB (código 11000), o null si el error es otro.
+ // Lo usa este middleware para responder 409 y las vistas para poner el mensaje junto al campo repetido.
+ 
+export function duplicateKeyFields(err: any): string[] | null {
+  if (err?.code !== 11000) return null;
+  return Object.keys(err.keyPattern ?? err.keyValue ?? {});
+}
+
 // Rutas que no existen 
 export function notFoundHandler(_req: Request, _res: Response, next: NextFunction) {
   next(new AppError(404, "La ruta solicitada no existe"));
@@ -37,9 +46,9 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
 
   if (err instanceof AppError) {
     ({ status, message, details, code } = err);
-  } else if (err?.code === 11000) {
+  } else if (duplicateKeyFields(err)) {
     // Duplicado en un índice único de MongoDB
-    const fields = Object.keys(err.keyPattern ?? err.keyValue ?? {});
+    const fields = duplicateKeyFields(err) ?? [];
     status = 409;
     message = "Ya existe un registro con esos datos";
     details = fields.map((field) => ({ field, message: "Valor duplicado" }));

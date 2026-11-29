@@ -1,15 +1,11 @@
 import type { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
-import { UserModel, IUser, UserRole } from "../models/User.model.js";
+import type { IUser, UserRole } from "../models/User.model.js";
 import { AppError } from "./error.middleware.js";
+import { loginUrl } from "../utils/redirect.js";
+import { authenticateSessionToken, extractSessionToken, SessionError } from "../services/auth-session.service.js";
 
-export interface JwtPayload {
-  sub: string;
-  role: UserRole;
-  iat?: number;
-  exp?: number;
-}
-
+// Se reexporta para no romper a quien ya lo importaba desde aquí
+export type { JwtPayload } from "../services/auth-session.service.js";
 
 declare global {
   namespace Express {
@@ -20,55 +16,27 @@ declare global {
   }
 }
 
+/** Token de sesión de una petición HTTP: encabezado Authorization: Bearer o cookie httpOnly "token". */
+function tokenDe(req: Request): string | undefined {
+  return extractSessionToken({ authorization: req.headers.authorization, cookies: req.cookies });
+}
+
 /**
- * Middleware que verifica la presencia y validez de un token JWT
- * (recibido por encabezado 'Authorization: Bearer <token>' o en cookie httpOnly 'token').
- * Responde 401 si falta, si es inválido, si expiró o si el usuario referenciado ya no existe.
+ * Middleware que exige una sesión válida (token por encabezado 'Authorization: Bearer <token>' o en la
+ * cookie httpOnly 'token'). Responde 401 si falta, si es inválido, si expiró o si el usuario ya no existe,
+ * con code UNAUTHORIZED o TOKEN_EXPIRED. La validación vive en authenticateSessionToken para que cualquier
+ * otro punto de entrada (por ejemplo, el tiempo real) use exactamente las mismas reglas.
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    let token: string | undefined;
-
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      token = authHeader.split(" ")[1];
-    } else if (req.cookies && req.cookies.token) {
-      token = req.cookies.token;
-    }
-
-    if (!token) {
-      return next(new AppError(401, "No autenticado: token de sesión no proporcionado"));
-    }
-
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      return next(new AppError(500, "JWT_SECRET no configurado en el servidor"));
-    }
-
-    let decoded: JwtPayload;
-    try {
-      decoded = jwt.verify(token, secret) as JwtPayload;
-    } catch (err: any) {
-      if (err?.name === "TokenExpiredError") {
-        return next(new AppError(401, "El token de sesión ha expirado"));
-      }
-      return next(new AppError(401, "Token de sesión inválido"));
-    }
-
-    if (!decoded || !decoded.sub) {
-      return next(new AppError(401, "Token con estructura inválida"));
-    }
-
-    const user = await UserModel.findById(decoded.sub);
-    if (!user) {
-      return next(new AppError(401, "El usuario asociado a la sesión ya no existe"));
-    }
-
+    const user = await authenticateSessionToken(tokenDe(req));
     req.user = user;
     res.locals.user = user.toJSON();
-
     return next();
   } catch (error) {
+    if (error instanceof SessionError) {
+      return next(new AppError(401, error.message, undefined, error.code));
+    }
     return next(error);
   }
 }
@@ -95,38 +63,18 @@ export function allowRoles(...roles: UserRole[]) {
  * para que las plantillas Handlebars muestren el estado de sesión sin bloquear la petición si no existe.
  */
 export async function optionalAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const token = tokenDe(req);
+  if (!token) return next();
   try {
-    let token: string | undefined;
-
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      token = authHeader.split(" ")[1];
-    } else if (req.cookies && req.cookies.token) {
-      token = req.cookies.token;
-    }
-
-    if (!token || !process.env.JWT_SECRET) {
-      return next();
-    }
-
-    try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET) as JwtPayload;
-      if (decoded && decoded.sub) {
-        const user = await UserModel.findById(decoded.sub);
-        if (user) {
-          req.user = user;
-          res.locals.user = user.toJSON();
-        }
-      }
-    } catch {
-      // Si la cookie es inválida o expiró, la limpiamos y continuamos como visitante
-      res.clearCookie("token");
-    }
-
-    return next();
-  } catch {
-    return next();
+    const user = await authenticateSessionToken(token);
+    req.user = user;
+    res.locals.user = user.toJSON();
+  } catch (error) {
+    // Cookie inválida, vencida o de un usuario borrado: se limpia y se continúa como visitante.
+    // Cualquier otro error (p. ej. la base de datos) también deja seguir como visitante, como antes.
+    if (error instanceof SessionError) res.clearCookie("token");
   }
+  return next();
 }
 
 /**
@@ -136,7 +84,8 @@ export async function optionalAuth(req: Request, res: Response, next: NextFuncti
 
 export function requireAuthView(req: Request, res: Response, next: NextFunction): void {
   if (!req.user) {
-    res.redirect("/login");
+    // Después de iniciar sesión regresa a la página que pidió (p. ej. /profile o /admin)
+    res.redirect(loginUrl(req.originalUrl));
     return;
   }
   next();

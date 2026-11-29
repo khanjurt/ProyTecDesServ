@@ -1,4 +1,15 @@
-<div class="perfil-pagina">
+<div class="perfil-pagina" id="perfil" data-user-id="{{user._id}}">
+
+  {{#if recienVerificado}}
+    <p class="mensaje-exito" role="status">Correo verificado. Ya puedes publicar videos.</p>
+  {{/if}}
+  {{#unless user.emailVerified}}
+    {{!-- Sin verificar puede usar todo menos publicar videos (requireVerifiedEmail) --}}
+    <div class="aviso-verificacion" role="status">
+      <p><strong>Verifica tu correo.</strong> Te enviamos un enlace a <strong>{{user.email}}</strong>. Hasta abrirlo no puedes publicar videos.</p>
+      <button class="boton-contorno" type="button" id="reenviar-verificacion">Reenviar correo</button>
+    </div>
+  {{/unless}}
 
   <!-- Cabecera del perfil -->
   <section class="perfil-cabecera">
@@ -22,52 +33,60 @@
       </div>
 
       <div class="perfil-acciones">
-        <a class="boton-principal" href="#subir">＋ Subir video</a>
-        <button class="boton-contorno" type="button">Editar perfil</button>
+        <button class="boton-principal" type="button" id="abrir-editar-perfil">Editar perfil</button>
+        <button class="boton-contorno" type="button" id="abrir-contrasena">{{#if tieneContrasena}}Cambiar contraseña{{else}}Crear contraseña{{/if}}</button>
+        <button class="boton-texto boton-texto-peligro" type="button" id="abrir-eliminar-cuenta">Eliminar cuenta</button>
       </div>
     </div>
 
     <dl class="perfil-stats">
-      <div><dt>Videos publicados</dt><dd>{{videos.length}}</dd></div>
+      <div><dt>Videos publicados</dt><dd id="total-videos">{{videos.length}}</dd></div>
       <div><dt>Miembro desde</dt><dd>{{fecha user.createdAt}}</dd></div>
     </dl>
   </section>
 
   <!-- Pestañas -->
   <nav class="pestanas" aria-label="Secciones del perfil">
-    <a href="#mis-videos">Mis videos <span class="contador">{{videos.length}}</span></a>
+    <a href="#mis-videos">Mis videos <span class="contador" id="contador-videos">{{videos.length}}</span></a>
     <a href="#subir">Subir video</a>
-    <a href="#notificaciones">Notificaciones <span class="contador contador-alerta">3</span></a>
+    <a href="#notificaciones">Notificaciones <span class="contador contador-alerta conteo-notificaciones"{{#unless unreadNotifications}} hidden{{/unless}}>{{unreadNotifications}}</span></a>
   </nav>
 
   <div class="paneles">
 
     <!-- Mis videos -->
     <section id="mis-videos" class="panel panel-inicial">
+      {{!-- Editar lleva al detalle con #editar, que abre el mismo formulario de edición del video --}}
       {{#if videos.length}}
-        <div class="rejilla">
-          {{#each videos}}
+      <div class="rejilla" id="mis-videos-lista">
+        {{#each videos}}
+          <div class="tarjeta-con-acciones" data-video-id="{{_id}}">
             {{> video-card}}
-          {{/each}}
-        </div>
+            <div class="tarjeta-acciones">
+              <a class="boton-texto" href="/videos/{{_id}}#editar">Editar</a>
+              <button class="boton-texto boton-texto-peligro" type="button" data-accion="eliminar-video">Eliminar</button>
+            </div>
+          </div>
+        {{/each}}
+      </div>
       {{else}}
-        <div class="vacio-caja">
-          <p class="vacio-titulo">Todavía no has publicado videos</p>
-          <p>Comparte tu primer video con la comunidad.</p>
-          <a class="boton-principal" href="#subir">Subir mi primer video</a>
-        </div>
+      <div class="vacio-caja">
+        <p class="vacio-titulo">Todavía no has publicado videos</p>
+        <p>La publicación de videos estará disponible próximamente.</p>
+      </div>
       {{/if}}
     </section>
 
-    <!-- Subir video (maqueta, falta implementar la funcionalidad) -->
+    <!-- Subir video: todavía no se implementa (se hará en una fase posterior). El formulario se muestra deshabilitado. -->
     <section id="subir" class="panel">
       <div class="subir-layout">
         <div class="tarjeta-panel">
           <h2>Subir un video</h2>
-          <p class="meta">Completa los datos de tu publicación.</p>
+          <p class="mensaje-info" role="note">Próximamente: la publicación de videos todavía no está disponible.</p>
 
-          <!-- Cuando lo implementemos se debe cambiar action/method y usar un botón type="submit" -->
-          <form class="subir-form" action="#subir" method="get" enctype="multipart/form-data">
+          <form class="subir-form" aria-describedby="subir-proximamente">
+            <fieldset disabled class="subir-campos">
+            <legend class="solo-lectores" id="subir-proximamente">Formulario deshabilitado: la publicación de videos estará disponible próximamente</legend>
             <div class="campo">
               <label for="video-titulo">Título</label>
               <input id="video-titulo" type="text" name="title" maxlength="150" placeholder="Ej. Introducción a Express en 10 minutos">
@@ -83,18 +102,9 @@
               <label for="video-categoria">Categoría</label>
               <select id="video-categoria" name="categoryId">
                 <option value="">Elige una categoría</option>
-                {{#if categorias.length}}
-                  {{#each categorias}}
-                    <option value="{{_id}}">{{name}}</option>
-                  {{/each}}
-                {{else}}
-                  <option>Tecnología</option>
-                  <option>Educación</option>
-                  <option>Música</option>
-                  <option>Videojuegos</option>
-                  <option>Cocina</option>
-                  <option>Deportes</option>
-                {{/if}}
+                {{#each categorias}}
+                  <option value="{{_id}}">{{name}}</option>
+                {{/each}}
               </select>
             </div>
 
@@ -121,9 +131,9 @@
             </div>
 
             <div class="subir-acciones">
-              <a class="boton-contorno" href="#mis-videos">Cancelar</a>
-              <button class="boton-principal" type="button">Publicar video</button>
+              <button class="boton-principal" type="button" disabled>Publicar video (próximamente)</button>
             </div>
+            </fieldset>
           </form>
         </div>
 
@@ -148,19 +158,80 @@
       </div>
     </section>
 
-    <!-- Notificaciones (es una maqueta, se debera cambiar mas adelante) -->
-    <section id="notificaciones" class="panel">
+    <!-- Notificaciones: la lista se pide al API (public/js/paginas/perfil.js) -->
+    <section id="notificaciones" class="panel" aria-labelledby="notificaciones-titulo">
       <div class="tarjeta-panel">
         <div class="panel-cabecera">
-          <div>
-            <h2>Notificaciones</h2>
-            <p class="meta">Tienes 3 notificaciones sin leer.</p>
-          </div>
-          <button class="boton-contorno" type="button">Marcar todas como leídas</button>
+          <h2 id="notificaciones-titulo">Notificaciones</h2>
+          <button class="boton-contorno" type="button" id="perfil-marcar-todas">Marcar todas como leídas</button>
         </div>
-        {{> notificaciones-lista}}
+        <ul class="notificaciones-lista" id="perfil-notificaciones-lista">
+          <li class="notif-vacia">Cargando notificaciones…</li>
+        </ul>
       </div>
     </section>
 
   </div>
+
+  {{!-- ===================== Diálogos de la cuenta (public/js/paginas/perfil.js) ===================== --}}
+
+  <dialog class="dialogo dialogo-ancho" id="dialogo-editar-perfil" aria-labelledby="dialogo-editar-perfil-titulo">
+    <form id="form-editar-perfil" novalidate>
+      <h2 id="dialogo-editar-perfil-titulo">Editar perfil</h2>
+      <div class="campo">
+        <label for="ep-username">Nombre de usuario</label>
+        <input id="ep-username" name="username" type="text" required minlength="3" maxlength="30" autocomplete="username" value="{{user.username}}">
+      </div>
+      <div class="campo">
+        <label for="ep-email">Correo</label>
+        <input id="ep-email" name="email" type="email" required autocomplete="email" value="{{user.email}}" aria-describedby="ep-email-ayuda">
+        <small class="ayuda" id="ep-email-ayuda">Si lo cambias, tendrás que verificar el correo nuevo: te enviaremos un enlace.</small>
+      </div>
+      <div class="campo">
+        <label for="ep-description">Descripción <span class="meta">(opcional)</span></label>
+        <textarea id="ep-description" name="description" rows="3" maxlength="300" aria-describedby="ep-description-ayuda">{{user.description}}</textarea>
+        <small class="ayuda" id="ep-description-ayuda">Máximo 300 caracteres.</small>
+      </div>
+      <div class="campo">
+        <label for="ep-profileImage">URL de la foto de perfil <span class="meta">(opcional)</span></label>
+        <input id="ep-profileImage" name="profileImage" type="url" value="{{user.profileImage}}" placeholder="https://…" aria-describedby="ep-profileImage-ayuda">
+        <small class="ayuda" id="ep-profileImage-ayuda">Déjala vacía para usar la inicial de tu nombre.</small>
+      </div>
+      <div class="dialogo-botones">
+        <button class="boton-texto" type="button" data-cerrar>Cancelar</button>
+        <button class="boton-principal" type="submit">Guardar cambios</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialogo" id="dialogo-contrasena" aria-labelledby="dialogo-contrasena-titulo">
+    <form id="form-contrasena" novalidate>
+      <h2 id="dialogo-contrasena-titulo">{{#if tieneContrasena}}Cambiar contraseña{{else}}Crear contraseña{{/if}}</h2>
+      {{#if tieneContrasena}}
+        <div class="campo">
+          <label for="cc-currentPassword">Contraseña actual</label>
+          <input id="cc-currentPassword" name="currentPassword" type="password" required autocomplete="current-password">
+        </div>
+      {{else}}
+        <p>Tu cuenta usa Google para entrar. Con una contraseña también podrás entrar con tu correo.</p>
+      {{/if}}
+      <div class="campo">
+        <label for="cc-newPassword">Contraseña nueva</label>
+        <input id="cc-newPassword" name="newPassword" type="password" required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="cc-newPassword-ayuda">
+        <small class="ayuda" id="cc-newPassword-ayuda">Entre 8 y 72 caracteres.</small>
+      </div>
+      <div class="campo">
+        <label for="cc-confirmar">Confirma la contraseña nueva</label>
+        <input id="cc-confirmar" name="confirmar" type="password" required autocomplete="new-password">
+      </div>
+      <div class="dialogo-botones">
+        <button class="boton-texto" type="button" data-cerrar>Cancelar</button>
+        <button class="boton-principal" type="submit">Guardar contraseña</button>
+      </div>
+    </form>
+  </dialog>
+
+
 </div>
+
+<script type="module" src="/js/paginas/perfil.js"></script>

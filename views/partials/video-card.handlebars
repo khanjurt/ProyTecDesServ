@@ -8,7 +8,7 @@
   </a>
   <h3><a href="/videos/{{_id}}">{{title}}</a></h3>
   <p class="meta">
-    {{author.username}} · <span class="etiqueta">{{category.name}}</span>
+    <a class="enlace-autor" href="/users/{{author.userId}}">{{author.username}}</a> · <span class="etiqueta">{{category.name}}</span>
   </p>
   <p class="meta">{{views}} vistas · {{likesCount}} me gusta · {{fecha publishedAt}}</p>
 </article>

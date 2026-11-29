@@ -6,12 +6,17 @@
   <title>{{title}} · VideoHub</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
-<body>
+{{!-- Quién tiene la sesión, para el JS de las vistas (public/js/ui.js → sesion()). Los permisos reales los revisa el API. --}}
+<body{{#if user}} data-user-id="{{user._id}}" data-user-role="{{user.role}}" data-email-verified="{{#if user.emailVerified}}true{{else}}false{{/if}}"{{/if}}>
   {{> navbar}}
 
   <main class="contenedor">
     {{{body}}}
   </main>
+
+  {{!-- Aquí aparecen los avisos temporales de public/js/ui.js --}}
+  <div id="avisos" class="avisos" aria-live="polite"></div>
+  <script type="module" src="/js/global.js"></script>
 
   <footer class="pie">
     <p>VideoHub · Tecnologías de Desarrollo en el Servidor · ITESO</p>

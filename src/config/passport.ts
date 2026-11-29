@@ -1,6 +1,7 @@
 import passport from "passport";
 import { Strategy as GoogleStrategy, Profile, VerifyCallback } from "passport-google-oauth20";
 import { UserModel } from "../models/User.model.js";
+import { notify } from "../services/notification.service.js";
 import { getLogger, logger, maskEmail } from "./logger.js";
 
 // Las tres variables son obligatorias para el login con Google.
@@ -97,6 +98,7 @@ export function configurePassport(): void {
           });
 
           getLogger().info({ userId: String(newUser._id) }, "Usuario registrado con Google");
+          await notify({ recipient: newUser._id, type: "welcome" });
           return done(null, newUser);
         } catch (error) {
           return done(error as Error, undefined);
