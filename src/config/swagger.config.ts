@@ -85,6 +85,7 @@ const definition: swaggerJSDoc.OAS3Definition = {
     { name: "Users" },
     { name: "Videos", description: "Consultar es público; publicar exige correo verificado" },
     { name: "Archivos", description: "Archivo del video y miniatura, guardados en el almacenamiento en la nube (Cloudflare R2)" },
+    { name: "Transcripción", description: "Servicio de terceros (Groq Whisper) para transcribir el audio de videos subidos" },
     { name: "Comments" },
     { name: "Reactions", description: "Me gusta; cada usuario ve solo los suyos" },
     { name: "Categories", description: "Solo el admin las administra" },
@@ -131,6 +132,7 @@ const definition: swaggerJSDoc.OAS3Definition = {
         visibility: videoFields.visibility,
         videoFile: { allOf: [ref("VideoFile")], nullable: true, description: "Archivo del video subido (null si no tiene)" },
         thumbnailFile: { allOf: [ref("VideoFile")], nullable: true, description: "Miniatura subida (null si no tiene)" },
+        transcription: { allOf: [ref("VideoTranscription")], nullable: true, description: "Transcripción generada con Groq Whisper (null si aún no se genera)" },
         views: { type: "integer", example: 120 },
         likesCount: { type: "integer", example: 8 },
         publishedAt: date,
@@ -150,6 +152,33 @@ const definition: swaggerJSDoc.OAS3Definition = {
           url: { type: "string", description: "Ruta del API para verlo o descargarlo (redirige a una URL firmada)", example: "/api/videos/665f1b2c9d3e4a5b6c7d8e9f/files/thumbnail" },
         },
       },
+      VideoTranscription: {
+        type: "object",
+        description: "Transcripción generada con Groq Whisper y transformada al modelo de VideoHub.",
+        properties: {
+          text: { type: "string", example: "Hola, bienvenidos a VideoHub. Este es un video de ejemplo para probar la transcripción automática." },
+          language: { type: "string", example: "Spanish" },
+          durationSeconds: { type: "number", nullable: true, example: 5.4 },
+          model: { type: "string", example: "whisper-large-v3-turbo" },
+          provider: { type: "string", enum: ["groq"], example: "groq" },
+          generatedAt: date,
+        },
+      },
+      VideoTranscriptionResponse: {
+        type: "object",
+        properties: {
+          videoId: id,
+          transcription: ref("VideoTranscription"),
+        },
+      },
+      TranscribeInput: input({
+        language: {
+          type: "string",
+          pattern: "^[a-z]{2}$",
+          description: "Opcional: código de idioma ISO-639-1 de 2 letras (ej. es, en). Si se omite, Whisper lo detecta automáticamente.",
+          example: "es",
+        },
+      }),
       VideoViews: { type: "object", required: ["views"], properties: { views: { type: "integer", minimum: 1, example: 1521 } } },
       Pagination: { type: "object", properties: { page: { type: "integer" }, limit: { type: "integer" }, total: { type: "integer" }, pages: { type: "integer" } } },
       VideoList: { type: "object", properties: { data: { type: "array", items: ref("Video") }, pagination: ref("Pagination") } },
@@ -255,6 +284,31 @@ const definition: swaggerJSDoc.OAS3Definition = {
         { code: "INVALID_FILE_TYPE" }
       ),
       StorageUnavailable: error("El almacenamiento en la nube no respondió", "El almacenamiento de archivos no está disponible, intenta más tarde", { code: "STORAGE_UNAVAILABLE" }),
+      VideoFileRequired: error(
+        "El video no tiene un archivo subido para transcribir o los datos son inválidos",
+        "El video no tiene un archivo subido para transcribir. Sube primero un archivo con POST /api/videos/:id/files/video",
+        { code: "VIDEO_FILE_REQUIRED" }
+      ),
+      TranscriptionFileTooLarge: error(
+        "El archivo del video excede el límite aceptado por Groq Whisper (25 MB)",
+        "El archivo del video supera el límite de 25 MB admitido por el servicio de transcripción",
+        { code: "TRANSCRIPTION_FILE_TOO_LARGE" }
+      ),
+      ExternalServiceError: error(
+        "El servicio externo (Groq) rechazó la solicitud o devolvió una respuesta inválida",
+        "El servicio externo de transcripción rechazó la solicitud",
+        { code: "EXTERNAL_SERVICE_ERROR" }
+      ),
+      ExternalServiceUnavailable: error(
+        "El servicio externo (Groq) no está configurado o no responde",
+        "El servicio externo de transcripción no está disponible, intenta más tarde",
+        { code: "EXTERNAL_SERVICE_UNAVAILABLE" }
+      ),
+      ExternalServiceTimeout: error(
+        "La llamada al servicio externo (Groq) superó el tiempo límite (GROQ_TIMEOUT_MS)",
+        "El servicio externo de transcripción tardó demasiado en responder",
+        { code: "EXTERNAL_SERVICE_TIMEOUT" }
+      ),
       GoogleNotConfigured: error("Google no está configurado", "El inicio de sesión con Google no está configurado en el servidor"),
     },
   },
