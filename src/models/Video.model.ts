@@ -21,6 +21,16 @@ export interface IVideoFile {
   uploadedAt: Date;
 }
 
+// Transcripción generada por el servicio de terceros (Groq Whisper) y transformada al modelo propio.
+export interface IVideoTranscription {
+  text: string;
+  language: string;
+  durationSeconds: number | null;
+  model: string;
+  provider: "groq";
+  generatedAt: Date;
+}
+
 export type VideoVisibility = "public" | "private";
 
 export interface IVideo extends Document {
@@ -32,6 +42,7 @@ export interface IVideo extends Document {
   thumbnailUrl?: string;
   videoFile?: IVideoFile | null;
   thumbnailFile?: IVideoFile | null;
+  transcription?: IVideoTranscription | null;
   visibility: VideoVisibility;
   views: number;
   likesCount: number;
@@ -81,6 +92,18 @@ const VideoFileSchema = new Schema<IVideoFile>(
   { _id: false }
 );
 
+const VideoTranscriptionSchema = new Schema<IVideoTranscription>(
+  {
+    text: { type: String, default: "" },
+    language: { type: String, required: true, trim: true },
+    durationSeconds: { type: Number, default: null, min: 0 },
+    model: { type: String, required: true, trim: true },
+    provider: { type: String, enum: ["groq"], default: "groq" },
+    generatedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const VideoSchema = new Schema<IVideo>(
   {
     title: {
@@ -114,6 +137,8 @@ const VideoSchema = new Schema<IVideo>(
     // Archivos subidos (null si no tiene). Se suben con POST /api/videos/:id/files/:tipo
     videoFile: { type: VideoFileSchema, default: null },
     thumbnailFile: { type: VideoFileSchema, default: null },
+    // Transcripción generada con Groq Whisper (null si aún no se genera)
+    transcription: { type: VideoTranscriptionSchema, default: null },
     // public: lo ve cualquiera, private: solo el autor y los administradores
     visibility: {
       type: String,

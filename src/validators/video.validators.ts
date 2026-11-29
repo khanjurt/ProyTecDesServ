@@ -45,3 +45,17 @@ export const videoFileParams = z.object({
   id: objectId,
   tipo: z.enum(["video", "thumbnail"], { message: 'El tipo de archivo debe ser "video" o "thumbnail"' }),
 });
+
+// POST /videos/:id/transcription (body opcional; si se envía language debe ser código ISO-639-1 de 2 letras)
+export const transcribeVideoBody = z
+  .object({
+    language: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z]{2}$/, 'El idioma debe ser un código ISO de 2 letras (por ejemplo "es" o "en")')
+      .optional(),
+  })
+  .strict()
+  .optional()
+  .default({});

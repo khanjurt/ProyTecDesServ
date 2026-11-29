@@ -10,13 +10,23 @@ import {
   uploadVideoFile,
   getVideoFile,
   deleteVideoFile,
+  transcribeVideo,
+  getVideoTranscription,
+  deleteVideoTranscription,
 } from "../controllers/video.controller";
 import { recibirArchivo } from "../middleware/upload.middleware.js";
 import { validate } from "../middleware/validate.middleware";
 import { requireAuth, requireVerifiedEmail } from "../middleware/auth.middleware.js";
 import { ignoreBodyFields, videoOwnerOrAdmin } from "../middleware/ownership.middleware.js";
 import { idParams } from "../validators/common";
-import { createVideoBody, listVideosQuery, patchVideoBody, putVideoBody, videoFileParams } from "../validators/video.validators";
+import {
+  createVideoBody,
+  listVideosQuery,
+  patchVideoBody,
+  putVideoBody,
+  transcribeVideoBody,
+  videoFileParams,
+} from "../validators/video.validators";
  
 const router = Router();
  
@@ -326,5 +336,95 @@ router
    *       503: { $ref: '#/components/responses/StorageUnavailable' }
    */
   .delete(requireAuth, validate({ params: videoFileParams }), videoOwnerOrAdmin, deleteVideoFile);
+
+// Transcripción del video mediante servicio de terceros (Groq Whisper).
+// Consultar sigue la misma visibilidad del video; generar y eliminar, solo el autor o un admin.
+router
+  .route("/:id/transcription")
+  /**
+   * @openapi
+   * /videos/{id}/transcription:
+   *   post:
+   *     tags: [Transcripción]
+   *     summary: Genera o regenera la transcripción del video con Groq Whisper
+   *     description: >-
+   *       **El autor del video o un admin** (403 para los demás). Lee el archivo del video desde el almacenamiento
+   *       en la nube, lo envía al servicio externo **Groq Audio Transcriptions (Whisper)**, transforma la respuesta
+   *       al modelo propio de VideoHub, la guarda en `video.transcription` y emite el evento `video:transcribed`.
+   *       El video debe tener un `videoFile` subido (no solo URL externa) de hasta 25 MB (`GROQ_MAX_FILE_MB`).
+   *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+   *     parameters:
+   *       - $ref: '#/components/parameters/VideoId'
+   *     requestBody:
+   *       required: false
+   *       content:
+   *         application/json:
+   *           schema: { $ref: '#/components/schemas/TranscribeInput' }
+   *     responses:
+   *       200:
+   *         description: Transcripción generada y guardada en el video
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/VideoTranscriptionResponse' }
+   *       400: { $ref: '#/components/responses/VideoFileRequired' }
+   *       401: { $ref: '#/components/responses/Unauthorized' }
+   *       403: { $ref: '#/components/responses/Forbidden' }
+   *       404: { $ref: '#/components/responses/NotFound' }
+   *       422: { $ref: '#/components/responses/TranscriptionFileTooLarge' }
+   *       502: { $ref: '#/components/responses/ExternalServiceError' }
+   *       503: { $ref: '#/components/responses/ExternalServiceUnavailable' }
+   *       504: { $ref: '#/components/responses/ExternalServiceTimeout' }
+   */
+  .post(
+    requireAuth,
+    validate({ params: idParams, body: transcribeVideoBody }),
+    videoOwnerOrAdmin,
+    transcribeVideo
+  )
+  /**
+   * @openapi
+   * /videos/{id}/transcription:
+   *   get:
+   *     tags: [Transcripción]
+   *     summary: Consulta la transcripción guardada de un video
+   *     description: >-
+   *       Público si el video es público. Si es privado, solo su autor o un admin (401 sin sesión, 404 con otro usuario).
+   *       Responde 404 (`TRANSCRIPTION_NOT_FOUND`) si el video aún no tiene transcripción.
+   *     parameters:
+   *       - $ref: '#/components/parameters/VideoId'
+   *     responses:
+   *       200:
+   *         description: Transcripción del video
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/VideoTranscriptionResponse' }
+   *       400: { $ref: '#/components/responses/ValidationError' }
+   *       401: { $ref: '#/components/responses/Unauthorized' }
+   *       404: { $ref: '#/components/responses/NotFound' }
+   */
+  .get(validate({ params: idParams }), getVideoTranscription)
+  /**
+   * @openapi
+   * /videos/{id}/transcription:
+   *   delete:
+   *     tags: [Transcripción]
+   *     summary: Elimina la transcripción guardada de un video
+   *     description: '**El autor del video o un admin** (403 para los demás). Borra `video.transcription` en MongoDB.'
+   *     security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+   *     parameters:
+   *       - $ref: '#/components/parameters/VideoId'
+   *     responses:
+   *       200:
+   *         description: Transcripción eliminada
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/Message' }
+   *             example: { message: 'Transcripción eliminada correctamente' }
+   *       400: { $ref: '#/components/responses/ValidationError' }
+   *       401: { $ref: '#/components/responses/Unauthorized' }
+   *       403: { $ref: '#/components/responses/Forbidden' }
+   *       404: { $ref: '#/components/responses/NotFound' }
+   */
+  .delete(requireAuth, validate({ params: idParams }), videoOwnerOrAdmin, deleteVideoTranscription);
 
 export default router;

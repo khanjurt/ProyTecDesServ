@@ -62,7 +62,12 @@ export async function subirArchivo(
   };
 
   await guardarArchivo(nuevo.key, archivo.buffer, nuevo.mimeType);
-  await VideoModel.updateOne({ _id: video._id }, { $set: { [CAMPOS[tipo]]: nuevo } });
+  const cambios: Record<string, unknown> = { [CAMPOS[tipo]]: nuevo };
+  // Si se reemplaza el archivo del video, la transcripción anterior deja de corresponder a este video
+  if (tipo === "video") {
+    cambios.transcription = null;
+  }
+  await VideoModel.updateOne({ _id: video._id }, { $set: cambios });
 
   const log = getLogger("files");
   log.info({ videoId, tipo, key: nuevo.key, size: nuevo.size, reemplazo: Boolean(anterior) }, anterior ? "Archivo reemplazado" : "Archivo subido");
@@ -98,6 +103,10 @@ export async function eliminarArchivoDeVideo(videoId: string, tipo: TipoArchivo)
 
   // Primero el almacenamiento: si la nube no responde (503), el video conserva su archivo
   await eliminarArchivo(archivo.key);
-  await VideoModel.updateOne({ _id: video._id }, { $set: { [CAMPOS[tipo]]: null } });
+  const cambios: Record<string, unknown> = { [CAMPOS[tipo]]: null };
+  if (tipo === "video") {
+    cambios.transcription = null;
+  }
+  await VideoModel.updateOne({ _id: video._id }, { $set: cambios });
   getLogger("files").info({ videoId, tipo, key: archivo.key }, "Archivo eliminado");
 }

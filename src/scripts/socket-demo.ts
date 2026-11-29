@@ -16,6 +16,7 @@ const SERVER_EVENTS = [
   "user:roleChanged",
   "video:published",
   "video:deleted",
+  "video:transcribed",
 ] as const;
 
 interface LoginResult {
