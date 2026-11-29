@@ -306,7 +306,6 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 
 .error { text-align: center; padding: 60px 0; }
 .error h1 { font-size: 4rem; margin: 0; }
-.pie { text-align: center; color: var(--texto-suave); font-size: .85rem; padding: 16px; }
 
 /* Pantallas pequeñas  */
 @media (max-width: 800px) {

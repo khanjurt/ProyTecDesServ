@@ -89,7 +89,7 @@ La base de datos ya apunta al MongoDB local del siguiente paso. Hay que llenar l
 | `RESET_TOKEN_TTL` | Vigencia del enlace de recuperación de contraseña | `1h` |
 | `STORAGE_DRIVER` | `cloud` (Cloudflare R2, el que se evalúa) o `local` (carpeta `uploads/`, solo para desarrollar sin internet) | `cloud` |
 | `S3_ENDPOINT` | Endpoint S3 de R2: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` | Vacío (obligatorio con `cloud`) |
-| `S3_REGION` | Region; R2 usa `auto` | `auto` |
+| `S3_REGION` | Región; R2 usa `auto` | `auto` |
 | `S3_BUCKET` | Nombre del bucket privado | `videohub-archivos` |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Llaves del token de R2 con permiso **Object Read & Write** solo sobre el bucket | Vacías |
 | `SIGNED_URL_MINUTES` | Minutos que dura una URL firmada para ver o descargar un archivo | `5` |
@@ -603,7 +603,8 @@ Archivo: [`docs/api.postman_collection.json`](./docs/api.postman_collection.json
 
 1. Importa el archivo en Postman.
 2. La URL base está en la variable de colección **`baseUrl`** (`http://localhost:3000/api`); si cambia el puerto, solo se edita ahí.
-3. Ejecuta `npm run seed` antes (las peticiones usan los datos de prueba) y corre la colección **completa y en orden** con *Run collection*.
+3. **Configura la carpeta de los archivos de prueba**: en Postman, **Settings → General → Working directory → Choose** y elige la carpeta `docs/` del repositorio (la que contiene `archivos-prueba/`). Si aparece *Allow reading files outside working directory*, actívala. Sin este paso Postman manda las subidas de la carpeta **15 - Archivos** sin el archivo y todas responden `400 FILE_REQUIRED`.
+4. Ejecuta `npm run seed` antes (las peticiones usan los datos de prueba) y corre la colección **completa y en orden** con *Run collection*.
 
 Cómo maneja la sesión:
 
@@ -620,8 +621,8 @@ Cómo maneja la sesión:
 - **12 - Respuestas y me gusta en comentarios**: el admin comenta y María responde; responder una respuesta, un comentario de otro video o uno inexistente (`400`); "me gusta" (`201`), repetido (`409`), sin sesión (`401`) e inexistente (`404`); listar por más gustados con `likedByMe`; quitar el "me gusta" (`200`) y quitarlo otra vez (`404`); borrar el comentario principal se lleva su respuesta (`deletedReplies`).
 - **14 - Mi perfil (cambiar contraseña)** (María): sin sesión (`401`); contraseña actual incorrecta o faltante, nueva muy corta y campo extra (`400`); cambio correcto (`200`); la anterior ya no entra (`401`) y la nueva sí; al final regresa la original para poder repetir la colección.
 - **15 - Archivos** (María es la dueña y Luis el otro usuario): crear un video sin URL; subir la miniatura (`201`, nombre `uuid`, metadatos y `url`); el video la incluye; verla sin sesión (`302`); reemplazarla (clave nueva); subir el mp4; los errores: imagen de más de 2 MB (`413 FILE_TOO_LARGE`), `.exe` renombrado a `.png`, un `.txt` y una imagen como video (`422 INVALID_FILE_TYPE`), sin archivo y con otro nombre de campo (`400 FILE_REQUIRED`), tipo inválido en la URL (`400`), sin sesión (`401`) y en el video de otro usuario (`403`); hacer privado el video: sin sesión `401`, con Luis `404`, con María `302` a la URL firmada, y no aparece en el listado; eliminar la miniatura (`200`, después `404`) y al final el video, que borra su archivo del bucket.
-  - **Archivos de prueba**: están en [`docs/archivos-prueba/`](./docs/archivos-prueba/). Postman los busca en su *working directory*: en **Settings → General → Working directory** elige la carpeta `docs/` del repositorio (o vuelve a seleccionar cada archivo en la pestaña *Body*). Con Newman: `newman run docs/api.postman_collection.json --working-dir docs`.
-  - Las peticiones de `302` desactivan *Automatically follow redirects* para revisar el encabezado `Location`.
+  - **Archivos de prueba**: están en [`docs/archivos-prueba/`](./docs/archivos-prueba/). Postman los busca en su *working directory* (paso 3). Si una subida sigue sin archivo, abre la petición, pestaña *Body*, y vuelve a seleccionar el archivo en el campo `file`. Con Newman: `newman run docs/api.postman_collection.json --working-dir docs`.
+  - Las peticiones de `302` desactivan *Automatically follow redirects* para revisar el encabezado `Location`, y las peticiones sin sesión desactivan las cookies (igual que en la carpeta 08).
 - **13 - Notificaciones** (inicia sesión con `luis@videohub.com`): Luis comenta un video de María y ella recibe `video_comment`; la marca como leída; Luis no puede marcar la de María (`404`); el "me gusta" de María aparece en las no leídas de Luis y desaparece al quitarlo; marcar todas como leídas; `limit=0` (`400`) y sin sesión (`401`). Al final borra el comentario de prueba.
 
 Está organizada por módulo (Auth, Users, Categories, Videos, Comments, Reactions, Seguridad, Verificación, Recuperación, Correo del proyecto, Respuestas y me gusta en comentarios, Notificaciones, Mi perfil y Archivos) e incluye las peticiones **`ERROR ·`** con los casos de cuerpo inválido, id inexistente, id mal formado, duplicado y ruta inexistente.

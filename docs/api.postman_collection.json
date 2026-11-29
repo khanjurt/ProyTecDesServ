@@ -7188,7 +7188,7 @@
     },
     {
       "name": "15 - Archivos (subir, ver, reemplazar y eliminar)",
-      "description": "Los archivos de prueba están en docs/archivos-prueba/. En Postman, configura Settings → General → Working directory con la carpeta docs/ del repositorio (ver README).",
+      "description": "Los archivos de prueba están en docs/archivos-prueba/. ANTES de correr la carpeta: en Postman, Settings → General → Working directory = carpeta docs/ del repositorio (si no, Postman manda las peticiones sin archivo y todas responden 400 FILE_REQUIRED). Las peticiones sin sesión desactivan las cookies, porque Postman reenvía la cookie del último login.",
       "item": [
         {
           "name": "Login de María (dueña del video)",
@@ -7311,6 +7311,9 @@
                 "categories"
               ]
             }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
           }
         },
         {
@@ -7375,9 +7378,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.response.code === 400 && pm.response.json().error && pm.response.json().error.code === \"FILE_REQUIRED\" && !pm.info.requestName.includes(\"Sin archivo\") && !pm.info.requestName.includes(\"otro nombre\")) { console.warn(\"Postman no envió el archivo: en Settings → General → Working directory elige la carpeta docs/ del repositorio\"); }",
                   "pm.test(\"Responde 201\", function () { pm.response.to.have.status(201); });",
                   "var json = pm.response.json();",
-                  "pm.test(\"Nombre generado por el servidor (uuid) no el original\", function () { pm.expect(json.key).to.match(/^thumbnails\\/[0-9a-f-]{36}\\.png$/); pm.expect(json.originalName).to.eql(\"miniatura.png\"); });",
+                  "pm.test(\"Nombre generado por el servidor (uuid), no el original\", function () { pm.expect(json.key).to.match(/^thumbnails\\/[0-9a-f-]{36}\\.png$/); pm.expect(json.originalName).to.eql(\"miniatura.png\"); });",
                   "pm.test(\"Metadatos y URL\", function () { pm.expect(json.mimeType).to.eql(\"image/png\"); pm.expect(json.size).to.be.above(0); pm.expect(json.owner).to.be.a(\"string\"); pm.expect(json.url).to.include(\"/files/thumbnail\"); });",
                   "pm.collectionVariables.set(\"thumbKey\", json.key);"
                 ]
@@ -7452,6 +7456,9 @@
                 "{{fileVideoId}}"
               ]
             }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
           }
         },
         {
@@ -7488,7 +7495,8 @@
             }
           },
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           }
         },
         {
@@ -7499,6 +7507,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.response.code === 400 && pm.response.json().error && pm.response.json().error.code === \"FILE_REQUIRED\" && !pm.info.requestName.includes(\"Sin archivo\") && !pm.info.requestName.includes(\"otro nombre\")) { console.warn(\"Postman no envió el archivo: en Settings → General → Working directory elige la carpeta docs/ del repositorio\"); }",
                   "pm.test(\"Responde 201\", function () { pm.response.to.have.status(201); });",
                   "var json = pm.response.json();",
                   "pm.test(\"Clave nueva\", function () { pm.expect(json.key).to.not.eql(pm.collectionVariables.get(\"thumbKey\")); });",
@@ -7552,6 +7561,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.response.code === 400 && pm.response.json().error && pm.response.json().error.code === \"FILE_REQUIRED\" && !pm.info.requestName.includes(\"Sin archivo\") && !pm.info.requestName.includes(\"otro nombre\")) { console.warn(\"Postman no envió el archivo: en Settings → General → Working directory elige la carpeta docs/ del repositorio\"); }",
                   "pm.test(\"Responde 201\", function () { pm.response.to.have.status(201); });",
                   "var json = pm.response.json();",
                   "pm.test(\"mp4 en la carpeta videos/\", function () { pm.expect(json.key).to.match(/^videos\\/[0-9a-f-]{36}\\.mp4$/); pm.expect(json.mimeType).to.eql(\"video/mp4\"); });"
@@ -7604,6 +7614,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.response.code === 400 && pm.response.json().error && pm.response.json().error.code === \"FILE_REQUIRED\" && !pm.info.requestName.includes(\"Sin archivo\") && !pm.info.requestName.includes(\"otro nombre\")) { console.warn(\"Postman no envió el archivo: en Settings → General → Working directory elige la carpeta docs/ del repositorio\"); }",
                   "pm.test(\"Responde 413\", function () { pm.response.to.have.status(413); });",
                   "pm.test(\"code FILE_TOO_LARGE\", function () { pm.expect(pm.response.json().error.code).to.eql(\"FILE_TOO_LARGE\"); });"
                 ]
@@ -7655,6 +7666,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.response.code === 400 && pm.response.json().error && pm.response.json().error.code === \"FILE_REQUIRED\" && !pm.info.requestName.includes(\"Sin archivo\") && !pm.info.requestName.includes(\"otro nombre\")) { console.warn(\"Postman no envió el archivo: en Settings → General → Working directory elige la carpeta docs/ del repositorio\"); }",
                   "pm.test(\"Responde 422\", function () { pm.response.to.have.status(422); });",
                   "pm.test(\"code INVALID_FILE_TYPE\", function () { pm.expect(pm.response.json().error.code).to.eql(\"INVALID_FILE_TYPE\"); });"
                 ]
@@ -7706,6 +7718,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.response.code === 400 && pm.response.json().error && pm.response.json().error.code === \"FILE_REQUIRED\" && !pm.info.requestName.includes(\"Sin archivo\") && !pm.info.requestName.includes(\"otro nombre\")) { console.warn(\"Postman no envió el archivo: en Settings → General → Working directory elige la carpeta docs/ del repositorio\"); }",
                   "pm.test(\"Responde 422\", function () { pm.response.to.have.status(422); });",
                   "pm.test(\"code INVALID_FILE_TYPE\", function () { pm.expect(pm.response.json().error.code).to.eql(\"INVALID_FILE_TYPE\"); });"
                 ]
@@ -7757,6 +7770,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.response.code === 400 && pm.response.json().error && pm.response.json().error.code === \"FILE_REQUIRED\" && !pm.info.requestName.includes(\"Sin archivo\") && !pm.info.requestName.includes(\"otro nombre\")) { console.warn(\"Postman no envió el archivo: en Settings → General → Working directory elige la carpeta docs/ del repositorio\"); }",
                   "pm.test(\"Responde 422\", function () { pm.response.to.have.status(422); });",
                   "pm.test(\"code INVALID_FILE_TYPE\", function () { pm.expect(pm.response.json().error.code).to.eql(\"INVALID_FILE_TYPE\"); });"
                 ]
@@ -7849,6 +7863,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.response.code === 400 && pm.response.json().error && pm.response.json().error.code === \"FILE_REQUIRED\" && !pm.info.requestName.includes(\"Sin archivo\") && !pm.info.requestName.includes(\"otro nombre\")) { console.warn(\"Postman no envió el archivo: en Settings → General → Working directory elige la carpeta docs/ del repositorio\"); }",
                   "pm.test(\"Responde 400\", function () { pm.response.to.have.status(400); });",
                   "pm.test(\"code FILE_REQUIRED\", function () { pm.expect(pm.response.json().error.code).to.eql(\"FILE_REQUIRED\"); });"
                 ]
@@ -7900,6 +7915,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.response.code === 400 && pm.response.json().error && pm.response.json().error.code === \"FILE_REQUIRED\" && !pm.info.requestName.includes(\"Sin archivo\") && !pm.info.requestName.includes(\"otro nombre\")) { console.warn(\"Postman no envió el archivo: en Settings → General → Working directory elige la carpeta docs/ del repositorio\"); }",
                   "pm.test(\"Responde 400\", function () { pm.response.to.have.status(400); });"
                 ]
               }
@@ -7950,6 +7966,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.response.code === 400 && pm.response.json().error && pm.response.json().error.code === \"FILE_REQUIRED\" && !pm.info.requestName.includes(\"Sin archivo\") && !pm.info.requestName.includes(\"otro nombre\")) { console.warn(\"Postman no envió el archivo: en Settings → General → Working directory elige la carpeta docs/ del repositorio\"); }",
                   "pm.test(\"Responde 401\", function () { pm.response.to.have.status(401); });"
                 ]
               }
@@ -7983,6 +8000,9 @@
                 }
               ]
             }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
           }
         },
         {
@@ -7993,6 +8013,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.response.code === 400 && pm.response.json().error && pm.response.json().error.code === \"FILE_REQUIRED\" && !pm.info.requestName.includes(\"Sin archivo\") && !pm.info.requestName.includes(\"otro nombre\")) { console.warn(\"Postman no envió el archivo: en Settings → General → Working directory elige la carpeta docs/ del repositorio\"); }",
                   "pm.test(\"Responde 403\", function () { pm.response.to.have.status(403); });"
                 ]
               }
@@ -8121,7 +8142,8 @@
             }
           },
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           }
         },
         {
@@ -8240,6 +8262,9 @@
                 "videos?limit=100"
               ]
             }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
           }
         },
         {
