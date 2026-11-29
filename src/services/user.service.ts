@@ -1,5 +1,5 @@
 import type { Types } from "mongoose";
-import { UserModel } from "../models/User.model.js";
+import { UserModel, type UserRole } from "../models/User.model.js";
 import { CategoryModel } from "../models/Category.model.js";
 import { VideoModel } from "../models/Video.model.js";
 import { CommentModel } from "../models/Comment.model.js";
@@ -8,6 +8,7 @@ import { CommentLikeModel } from "../models/CommentLike.model.js";
 import { NotificationModel } from "../models/Notification.model.js";
 import { AppError } from "../middleware/error.middleware.js";
 import { deleteVideosWithDependents } from "./video.service.js";
+import { emitUserRoleChanged } from "./realtime.service.js";
 
 
 // Borrado de un usuario con todo lo suyo. Sus videos se borran con video.service (la misma función que DELETE /api/videos/:id), así lo que dependa de un video se limpia igual en los dos casos.
@@ -64,5 +65,41 @@ export async function deleteUser(id: Id) {
     $or: [{ recipient: user._id }, { "actor.userId": user._id }, { comment: { $in: commentIds } }],
   });
   await user.deleteOne();
+  return user;
+}
+
+/**
+ * Cambia el rol de un usuario (solo admin, nunca el propio) y tras guardar en MongoDB
+ * sincroniza la room `role:admin` y emite `user:roleChanged` al usuario afectado y a los admins.
+ */
+export async function changeUserRole(
+  targetUserId: Id,
+  newRole: UserRole,
+  actor: { _id: Id; username: string }
+) {
+  if (String(actor._id) === String(targetUserId)) {
+    throw new AppError(400, "No puedes cambiar tu propio rol");
+  }
+
+  const existing = await UserModel.findById(targetUserId);
+  if (!existing) throw new AppError(404, "Usuario no encontrado");
+
+  const previousRole = existing.role;
+  const user = await UserModel.findByIdAndUpdate(
+    targetUserId,
+    { role: newRole },
+    { returnDocument: "after", runValidators: true }
+  );
+  if (!user) throw new AppError(404, "Usuario no encontrado");
+
+  await emitUserRoleChanged({
+    targetUserId: String(user._id),
+    username: user.username,
+    previousRole,
+    newRole: user.role,
+    changedBy: { userId: String(actor._id), username: actor.username },
+    updatedAt: user.updatedAt ?? new Date(),
+  });
+
   return user;
 }

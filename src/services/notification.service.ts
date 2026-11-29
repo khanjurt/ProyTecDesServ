@@ -3,6 +3,7 @@ import { NotificationModel } from "../models/Notification.model.js";
 import type { NotificationType } from "../models/Notification.model.js";
 import { getLogger } from "../config/logger.js";
 import { AppError } from "../middleware/error.middleware.js";
+import { emitNotificationCreated } from "./realtime.service.js";
 
 /*
  * Notificaciones: crearlas y borrarlas como efecto de otras acciones, y marcarlas como leídas.
@@ -38,13 +39,23 @@ export function excerptOf(texto: string): string {
 export async function notify(datos: NewNotification): Promise<void> {
   if (datos.actor && String(datos.actor._id) === String(datos.recipient)) return;
   try {
-    await NotificationModel.create({
+    const creada = await NotificationModel.create({
       recipient: datos.recipient,
       type: datos.type,
       actor: datos.actor ? { userId: datos.actor._id, username: datos.actor.username } : null,
       video: datos.video ?? null,
       comment: datos.comment ?? null,
       excerpt: datos.excerpt ? excerptOf(datos.excerpt) : "",
+    });
+    emitNotificationCreated({
+      notificationId: String(creada._id),
+      recipientId: String(datos.recipient),
+      notificationType: creada.type,
+      actor: creada.actor ? { userId: String(creada.actor.userId), username: creada.actor.username } : null,
+      videoId: creada.video ? String(creada.video) : null,
+      commentId: creada.comment ? String(creada.comment) : null,
+      excerpt: creada.excerpt,
+      createdAt: creada.createdAt ?? new Date(),
     });
   } catch (err) {
     getLogger("notifications").error({ err, type: datos.type }, "No se pudo crear la notificación");

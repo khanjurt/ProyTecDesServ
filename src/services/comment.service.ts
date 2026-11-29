@@ -8,6 +8,7 @@ import { UserModel } from "../models/User.model.js";
 import { AppError, duplicateKeyFields } from "../middleware/error.middleware.js";
 import { sendCommentNotificationEmail } from "./mail.service.js";
 import { notify, removeNotifications } from "./notification.service.js";
+import { emitCommentCreated } from "./realtime.service.js";
 import { getLogger } from "../config/logger.js";
 
 /*
@@ -65,10 +66,23 @@ export async function createComment(datos: { videoId: Id; content: string; paren
 
   getLogger().info({ commentId: String(comment._id), videoId: String(videoDoc._id), reply: Boolean(parentDoc) }, "Comentario creado");
 
+  const videoAuthorId = videoDoc.author.userId.toString();
+
+  // Evento en tiempo real (después de persistir el comentario en MongoDB)
+  emitCommentCreated({
+    commentId: String(comment._id),
+    videoId: String(videoDoc._id),
+    videoTitle: videoDoc.title,
+    videoAuthorId,
+    parentId: parentDoc ? String(parentDoc._id) : null,
+    author: { userId: String(author._id), username: author.username },
+    content: comment.content,
+    createdAt: comment.createdAt ?? new Date(),
+  });
+
   // Notificaciones (notify nunca avisa a quien comenta su propio contenido):
   // - una respuesta avisa al autor del comentario respondido;
   // - todo comentario avisa al autor del video, salvo que ya se le avisó como autor del comentario respondido.
-  const videoAuthorId = videoDoc.author.userId.toString();
   if (parentDoc) {
     await notify({
       recipient: parentDoc.author.userId,
