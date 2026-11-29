@@ -36,3 +36,11 @@ export function corsOptions(origenes: string[] = allowedOrigins()): CorsOptions 
     exposedHeaders: ["X-Request-Id"],
   };
 }
+
+/** Opciones de CORS para Socket.IO (los mismos orígenes del .env que el API REST). */
+export function socketCorsOptions(origenes: string[] = allowedOrigins()): CorsOptions {
+  return {
+    ...corsOptions(origenes),
+    methods: ["GET", "POST"],
+  };
+}

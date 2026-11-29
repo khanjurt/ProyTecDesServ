@@ -34,17 +34,8 @@ export const getAllVideos = async (req: Request, res: Response) => {
 };
 
 export const createVideo = async (req: Request, res: Response) => {
-  const { categoryId, ...data } = req.body;
-  const category = await CategoryModel.findById(categoryId);
-  if (!category) throw AppError.invalidReference("categoryId", "La categoría especificada no existe");
-
   // El autor es el usuario con sesion nunca viene del body
-  const author = req.user!;
-  const video = await VideoModel.create({
-    ...data,
-    author: { userId: author._id, username: author.username },
-    category: { categoryId: category._id, name: category.name },
-  });
+  const video = await videoService.createVideo(req.body, req.user!);
   res.status(201).json(video);
 };
 
@@ -79,9 +70,9 @@ export const patchVideo = async (req: Request, res: Response) => {
   res.status(200).json(video);
 };
 
-// El borrado en cascada (comentarios, "me gusta", reacciones y notificaciones) vive en video.service
+// El borrado en cascada (comentarios, "me gusta", reacciones, notificaciones y evento en tiempo real) vive en video.service
 export const deleteVideo = async (req: Request, res: Response) => {
-  await videoService.deleteVideo(String(req.params.id));
+  await videoService.deleteVideo(String(req.params.id), req.user!);
   res.status(200).json({ message: "Video eliminado correctamente" });
 };
 

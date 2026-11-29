@@ -1,5 +1,6 @@
 import type { Types } from "mongoose";
-import { VideoModel } from "../models/Video.model.js";
+import { CategoryModel } from "../models/Category.model.js";
+import { VideoModel, type VideoVisibility } from "../models/Video.model.js";
 import { CommentModel } from "../models/Comment.model.js";
 import { CommentLikeModel } from "../models/CommentLike.model.js";
 import { ReactionModel } from "../models/Reaction.model.js";
@@ -7,6 +8,7 @@ import { NotificationModel } from "../models/Notification.model.js";
 import { AppError } from "../middleware/error.middleware.js";
 import { puedeVerVideo } from "../middleware/ownership.middleware.js";
 import { eliminarArchivo } from "./storage.service.js";
+import { emitVideoDeleted, emitVideoPublished } from "./realtime.service.js";
 
 /*
  * Borrado de videos en un solo lugar. Lo usan DELETE /api/videos/:id y el borrado de un usuario
@@ -78,10 +80,53 @@ export async function deleteVideosWithDependents(videoIds: Id[]): Promise<void> 
   await VideoModel.deleteMany({ _id: { $in: videoIds } });
 }
 
+/**
+ * Publica un video en MongoDB y, tras confirmarlo, emite `video:published` respetando su visibilidad
+ * (público: a todos los conectados; privado: solo al autor y administradores).
+ */
+export async function createVideo(
+  input: {
+    title: string;
+    description?: string;
+    videoUrl?: string;
+    thumbnailUrl?: string;
+    visibility?: VideoVisibility;
+    categoryId: Id;
+  },
+  author: { _id: Id; username: string }
+) {
+  const { categoryId, ...data } = input;
+  const category = await CategoryModel.findById(categoryId);
+  if (!category) throw AppError.invalidReference("categoryId", "La categoría especificada no existe");
+
+  const video = await VideoModel.create({
+    ...data,
+    author: { userId: author._id, username: author.username },
+    category: { categoryId: category._id, name: category.name },
+  });
+
+  emitVideoPublished({
+    videoId: String(video._id),
+    title: video.title,
+    visibility: video.visibility ?? "public",
+    category: { categoryId: String(category._id), name: category.name },
+    author: { userId: String(author._id), username: author.username },
+    publishedAt: video.publishedAt ?? new Date(),
+  });
+
+  return video;
+}
+
 // Borra un video con todo lo que depende de él. 404 si no existe. Devuelve el video borrado. 
-export async function deleteVideo(id: Id) {
+export async function deleteVideo(id: Id, actor?: { _id: Id; username: string }) {
   const video = await VideoModel.findById(id);
   if (!video) throw new AppError(404, "Video no encontrado");
   await deleteVideosWithDependents([video._id]);
+  emitVideoDeleted({
+    videoId: String(video._id),
+    title: video.title,
+    videoAuthorId: String(video.author.userId),
+    deletedBy: actor ? { userId: String(actor._id), username: actor.username } : null,
+  });
   return video;
 }

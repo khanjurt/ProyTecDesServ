@@ -41,6 +41,7 @@ El proyecto es un **monorepo**: en un mismo repositorio viven la **API REST** (`
 | **multer** | Recibe los archivos que se suben por `multipart/form-data`, en memoria (Entrega 4). |
 | **Cloudflare R2** + **@aws-sdk/client-s3** + **@aws-sdk/s3-request-presigner** | Almacenamiento de los archivos en la nube (compatible con S3) y URLs firmadas de corta duración (Entrega 4). |
 | **swagger-jsdoc** + **swagger-ui-express** | Generan la especificación OpenAPI 3 desde comentarios `@openapi` en las rutas y la sirven en `/docs`. |
+| **Socket.IO** (`socket.io` + `socket.io-client`) | Comunicación bidireccional en tiempo real autenticada por JWT/cookie con rooms y notificaciones. |
 
 `jsonwebtoken` se usa para la autenticación de la entrega 2. `multer` queda reservado para la subida de archivos.
 
@@ -563,7 +564,7 @@ El nombre de cada autor lleva a su perfil público (`/users/:id`) desde las tarj
 - **Pestaña Notificaciones del perfil:** muestra las últimas 50 y tiene **Marcar todas como leídas**.
 - **Cada notificación** dice quién hizo qué y cuándo ("Hace 5 min", "Hace 2 días"). El nombre lleva al perfil de esa persona, y "tu video" o "tu comentario" lleva al contenido. Al hacer clic en una sin leer, primero se marca como leída y después se navega.
 - **Marcar:** el punto azul marca una como leída. Después de marcar se vuelve a pedir la lista al API, y con eso se actualizan la insignia y el contador de la pestaña.
-- **Sin tiempo real (todavía):** el conteo se actualiza al recargar la página o al abrir el menú.
+- **Tiempo real:** al crearse una notificación en la base de datos, el servidor también la emite por Socket.IO (`notification:created`) a la room personal `user:<id>` (ver [Tiempo real (Socket.IO)](#tiempo-real-socketio)).
 
 ## JavaScript de las vistas
 
@@ -725,24 +726,94 @@ Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de
 - **Un correo que falla no cambia la respuesta:** queda un `warn` y la petición responde lo mismo. Si no hay SMTP ni acceso a Ethereal, cada correo queda como `warn` "Correo no enviado" en lugar de fingir que salió.
 - `forgot-password` responde igual exista o no el correo, pero el log sí distingue los casos (*Enlace de restablecimiento generado* o *Recuperación solicitada para un correo no registrado*), para poder revisar intentos sospechosos.
 
+## Tiempo real (Socket.IO)
+
+VideoHub levanta un servidor de **Socket.IO** (`src/config/socket.ts`) sobre el mismo servidor HTTP y puerto que Express (`src/server.ts`). Comparte la configuración de CORS con el API REST mediante `CORS_ORIGINS` en `.env` (`src/config/cors.ts`).
+
+### Conexión y autenticación
+
+La conexión exige el mismo JWT de sesión que las rutas protegidas: el middleware `io.use(...)` reutiliza directamente `authenticateSessionToken()` y `extractSessionToken()` de `src/services/auth-session.service.ts` (la misma validación que usa `requireAuth`, sin duplicar lógica).
+
+El cliente puede enviar el token de tres formas (en este orden de prioridad):
+
+1. En el handshake:
+   ```js
+   import { io } from "socket.io-client";
+   const socket = io("http://localhost:3000", {
+     auth: { token: "<JWT_OBTENIDO_EN_POST_/api/auth/login>" },
+   });
+   ```
+2. En el encabezado `Authorization: Bearer <token>`.
+3. En la cookie de sesión `token` (cuando el navegador ya inició sesión en el mismo servidor o en un origen permitido con credenciales).
+
+Si el token es válido, el documento del usuario queda en `socket.data.user` y el socket entra automáticamente a:
+- `user:<id>`: room personal del usuario autenticado.
+- `role:admin`: solo si `user.role === "admin"`.
+
+#### Errores de conexión (`connect_error`)
+
+Si falla la autenticación, la conexión se rechaza antes de abrirse y el cliente recibe `err.message` junto con `err.data.code`:
+
+| Causa | `err.data.code` | Ejemplo de `err.message` |
+|---|---|---|
+| Sin token en `auth`, `Authorization` ni cookie | `UNAUTHORIZED` | `No autenticado: token de sesión no proporcionado` |
+| Token mal formado, alterado o usuario eliminado | `UNAUTHORIZED` | `Token de sesión inválido` / `El usuario asociado a la sesión ya no existe` |
+| Token JWT vencido | `TOKEN_EXPIRED` | `El token de sesión ha expirado` |
+
+Las conexiones, rechazos y desconexiones se registran en Pino (`module: "realtime"`) con `socketId`, `userId` y `reason`, **nunca** con el token ni los encabezados del handshake.
+
+### Tabla de eventos
+
+Los eventos del servidor se emiten desde `src/services/realtime.service.ts` (invocado por los servicios de dominio en `src/services/*.service.ts`) **únicamente después de confirmar el guardado en MongoDB**. La fuente de verdad sigue siendo el API REST: cualquier cliente reconectado puede volver a consultar el estado completo por HTTP.
+
+| Evento | Dirección | Quién lo recibe / quién lo puede enviar | Disparador / Acción | Contenido (ejemplo) |
+|---|---|---|---|---|
+| `notification:created` | servidor → cliente | Solo el destinatario (`user:<recipientId>`) | Cualquier acción que guarda una notificación (`POST /api/comments`, `POST /api/comments/:id/like`, `POST /api/reactions`) | `{ "type": "notification:created", "notificationId": "...", "notificationType": "video_comment", "actor": { "userId": "...", "username": "carlos_lopez" }, "videoId": "...", "commentId": "...", "excerpt": "¡Buen video!", "createdAt": "2026-11-29T21:00:00.000Z" }` |
+| `comment:created` | servidor → cliente | `user:<authorId>` (dueño del video, si no comentó su propio video), `video:<id>` y `video:manage:<id>` | `POST /api/comments` | `{ "type": "comment:created", "commentId": "...", "videoId": "...", "videoTitle": "MongoDB desde cero", "parentId": null, "author": { "userId": "...", "username": "carlos_lopez" }, "content": "¡Buen video!", "createdAt": "2026-11-29T21:00:00.000Z" }` |
+| `reaction:received` | servidor → cliente | Solo `user:<authorId>` (dueño del video, si no es auto-like) y `video:manage:<id>` | `POST /api/reactions` | `{ "type": "reaction:received", "videoId": "...", "videoTitle": "MongoDB desde cero", "fromUsername": "carlos_lopez", "likesCount": 5, "createdAt": "2026-11-29T21:01:00.000Z" }` |
+| `video:likesUpdated` | servidor → cliente | `video:<id>` y `video:manage:<id>` (solo contador agregado, sin identidad de quien dio like) | `POST /api/reactions` y `DELETE /api/reactions/:id` | `{ "type": "video:likesUpdated", "videoId": "...", "likesCount": 5, "action": "added", "updatedAt": "2026-11-29T21:01:00.000Z" }` |
+| `user:roleChanged` | servidor → cliente | Solo `user:<targetUserId>` y `role:admin` (además sincroniza `role:admin` en caliente) | `PATCH /api/users/:id/role` | `{ "type": "user:roleChanged", "userId": "...", "username": "maria_garcia", "previousRole": "user", "newRole": "admin", "changedBy": { "userId": "...", "username": "admin" }, "updatedAt": "2026-11-29T21:02:00.000Z" }` |
+| `video:published` | servidor → cliente | Todos los conectados (`io.emit`) si el video es **público**; solo `user:<authorId>` y `role:admin` si es **privado** | `POST /api/videos` | `{ "type": "video:published", "videoId": "...", "title": "Nuevo video", "visibility": "public", "category": { "categoryId": "...", "name": "Tecnología" }, "author": { "userId": "...", "username": "maria_garcia" }, "publishedAt": "2026-11-29T21:03:00.000Z" }` |
+| `video:deleted` | servidor → cliente | `user:<authorId>`, `video:<id>`, `video:manage:<id>` y `role:admin` | `DELETE /api/videos/:id` | `{ "type": "video:deleted", "videoId": "...", "title": "Nuevo video", "deletedBy": { "userId": "...", "username": "maria_garcia" }, "deletedAt": "2026-11-29T21:04:00.000Z" }` |
+| `video:join` | cliente → servidor | Cualquier usuario autorizado para ver el video (`puedeVerVideo`; un video privado ajeno responde `NOT_FOUND`) | Suscribirse a actividad en vivo del video | `{ "videoId": "..." }` → ack `{ "ok": true, "room": "video:<id>" }` o `{ "ok": false, "code": "INVALID_ID" \| "NOT_FOUND" }` |
+| `video:leave` | cliente → servidor | Cualquier usuario autenticado | Salir de `video:<id>` | `{ "videoId": "..." }` → ack `{ "ok": true, "room": "video:<id>" }` |
+| `video:manage:join` | cliente → servidor | **Solo el autor del video o un admin** (`puedeGestionarVideo` en `ownership.middleware.ts`) | Suscribirse a la room privada de gestión del video | `{ "videoId": "..." }` → ack `{ "ok": true, "room": "video:manage:<id>" }` o `{ "ok": false, "code": "INVALID_ID" \| "NOT_FOUND" \| "FORBIDDEN" }` |
+| `video:manage:leave` | cliente → servidor | Cualquier usuario autenticado | Salir de `video:manage:<id>` | `{ "videoId": "..." }` → ack `{ "ok": true, "room": "video:manage:<id>" }` |
+
+### Cómo probar el tiempo real sin frontend
+
+Con el servidor corriendo (`npm run dev` o `npm start`) y los datos cargados (`npm run seed`), el proyecto incluye un cliente CLI en `src/scripts/socket-demo.ts`:
+
+1. **Verificación automatizada completa** (prueba rechazo sin token / token inválido / token expirado, conexión por `auth.token` y cookie, bloqueo `FORBIDDEN` en room de gestión ajena, bloqueo `NOT_FOUND` en video privado ajeno y entrega real de eventos por rooms):
+   ```bash
+   npm run socket:demo -- --check
+   ```
+2. **Modo escucha en vivo** (se autentica, se une automáticamente al primer video del usuario y muestra cada evento que llega al disparar peticiones desde Postman o `/docs`):
+   ```bash
+   npm run socket:demo
+   # O eligiendo usuario y video específicos:
+   EMAIL=carlos@videohub.com PASSWORD=Usuario123! VIDEO_ID=<id> npm run socket:demo
+   ```
+
 ## Estructura del proyecto
 
 ```
 ├── src/                         # Código fuente en TypeScript
-│   ├── server.ts                # Lee el .env, conecta a MongoDB y arranca el servidor
+│   ├── server.ts                # Lee el .env, conecta a MongoDB y arranca el servidor HTTP + Socket.IO
 │   ├── app.ts                   # Configura Express: Handlebars, middlewares, rutas y errores
 │   ├── models/                  # Esquemas de Mongoose: User, Category, Video, Comment, CommentLike, Reaction, Notification, Token
 │   ├── validators/              # Esquemas de Zod para validar body, params y query
 │   ├── config/
 │   │   ├── files.ts                 # Tipos y tamaños de archivo permitidos (un solo lugar)
-│   │   ├── cors.ts                  # Orígenes permitidos (CORS_ORIGINS), compartidos por todo lo que use el servidor
+│   │   ├── cors.ts                  # Orígenes permitidos (CORS_ORIGINS), compartidos entre Express y Socket.IO
 │   │   ├── logger.ts                # Logger único (pino), log de peticiones e id de petición
+│   │   ├── socket.ts                # Servidor Socket.IO autenticado, rooms y validación de permisos
 │   │   ├── swagger.config.ts        # Documento base de OpenAPI: info, servidores, tags, esquemas, errores y seguridad
 │   │   ├── passport.ts              # Estrategia de Google OAuth 2.0
 │   │   └── session.ts               # Firma del JWT, cookie de sesión y cookie del destino del login con Google
 │   ├── middleware/
 │   │   ├── auth.middleware.ts       # requireAuth, allowRoles, optionalAuth, requireAuthView y requireVerifiedEmail
-│   │   ├── ownership.middleware.ts  # Propiedad de recursos (dueño o admin) e ignoreBodyFields
+│   │   ├── ownership.middleware.ts  # Propiedad de recursos (dueño o admin, puedeVerVideo, puedeGestionarVideo) e ignoreBodyFields
 │   │   ├── validate.middleware.ts   # Middleware reutilizable de validación
 │   │   ├── upload.middleware.ts     # multer en memoria con el tamaño máximo de cada tipo
 │   │   ├── view-locals.middleware.ts # Enlaces de login/registro con ?next= e insignia de notificaciones sin leer
@@ -752,15 +823,18 @@ Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de
 │   │   ├── view.controller.ts       # Vistas: inicio, listado (paginado), detalle de videos y perfil público
 │   │   └── view-auth.controller.ts  # Vistas: login, registro, recuperar contraseña, perfil y panel de admin
 │   ├── services/                # Reglas y efectos de las escrituras (ver "Organización del código")
-│   │   ├── auth-session.service.ts  # Validación del token de sesión (la usan requireAuth y optionalAuth)
+│   │   ├── auth-session.service.ts  # Validación del token de sesión (la usan requireAuth, optionalAuth y Socket.IO)
+│   │   ├── realtime.service.ts      # Emisión centralizada de eventos en tiempo real por rooms
 │   │   ├── comment.service.ts       # Crear, editar y borrar comentarios y sus "me gusta"
 │   │   ├── reaction.service.ts      # "Me gusta" a videos y su contador
-│   │   ├── video.service.ts         # Visibilidad de los videos y borrado con todo lo que depende de ellos
+│   │   ├── video.service.ts         # Publicación, visibilidad y borrado de videos con todo lo que depende de ellos
 │   │   ├── video-file.service.ts    # Subir, reemplazar, entregar y eliminar los archivos de un video
 │   │   ├── storage.service.ts       # Único acceso al almacenamiento: Cloudflare R2 (S3) o carpeta local
-│   │   ├── user.service.ts          # Borrado de usuarios (reutiliza el de videos)
+│   │   ├── user.service.ts          # Cambio de rol y borrado de usuarios (reutiliza el de videos)
 │   │   ├── mail.service.ts          # Envío de correos (Nodemailer) y sus plantillas
 │   │   └── notification.service.ts  # Crear, marcar como leídas y borrar notificaciones (nunca a uno mismo)
+│   ├── scripts/
+│   │   └── socket-demo.ts           # Cliente CLI para probar Socket.IO sin frontend (npm run socket:demo)
 │   ├── utils/
 │   │   ├── file-type.ts             # Tipo real de un archivo por sus primeros bytes (magic bytes)
 │   │   ├── redirect.ts              # Validación del destino ?next= después del login
