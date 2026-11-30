@@ -7,6 +7,12 @@ import { VideoModel } from "../models/Video.model";
 import { CommentModel } from "../models/Comment.model";
 import { ReactionModel } from "../models/Reaction.model";
 import { TokenModel } from "../models/Token.model";
+import { CommentLikeModel } from "../models/CommentLike.model";
+import { NotificationModel } from "../models/Notification.model";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { guardarArchivo, eliminarArchivo, usaAlmacenamientoLocal } from "../services/storage.service";
 
 dotenv.config({ quiet: true }); 
 
@@ -33,6 +39,15 @@ async function seed(): Promise<void> {
   console.log(`Base de datos: ${mongoose.connection.name}`);
 
   // 1. Limpiar base de datos
+  // Los archivos de una carga anterior se borran del almacenamiento antes de borrar los videos
+  const conArchivos = await VideoModel.find({ $or: [{ videoFile: { $ne: null } }, { thumbnailFile: { $ne: null } }] }).select("videoFile thumbnailFile");
+  for (const v of conArchivos) {
+    if (v.videoFile) await eliminarArchivo(v.videoFile.key);
+    if (v.thumbnailFile) await eliminarArchivo(v.thumbnailFile.key);
+  }
+
+  await NotificationModel.deleteMany({});
+  await CommentLikeModel.deleteMany({});
   await TokenModel.deleteMany({});
   await ReactionModel.deleteMany({});
   await CommentModel.deleteMany({});
@@ -96,6 +111,39 @@ async function seed(): Promise<void> {
     }))
   );
 
+  // 4.1 Videos con archivos subidos al almacenamiento (Cloudflare R2, o uploads/ con STORAGE_DRIVER=local):
+  //     uno público y uno privado de María. Los archivos de ejemplo están en src/seed/assets/.
+  const subirEjemplo = async (archivo: string, carpeta: string, mimeType: string) => {
+    const contenido = await fs.readFile(path.join(__dirname, "assets", archivo));
+    const key = `${carpeta}/${randomUUID()}${path.extname(archivo)}`; // nombre generado, igual que en el API
+    await guardarArchivo(key, contenido, mimeType);
+    return { key, originalName: archivo, mimeType, size: contenido.length, owner: maria._id, uploadedAt: new Date() };
+  };
+  await VideoModel.create([
+    {
+      title: "Video de ejemplo con archivo subido",
+      description: "El video y su miniatura están guardados en el almacenamiento en la nube en CloudFlare.",
+      author: { userId: maria._id, username: maria.username },
+      category: { categoryId: tecnologia._id, name: tecnologia.name },
+      visibility: "public",
+      videoFile: await subirEjemplo("video-ejemplo.mp4", "videos", "video/mp4"),
+      thumbnailFile: await subirEjemplo("miniatura-ejemplo.png", "thumbnails", "image/png"),
+      views: 12,
+      publishedAt: diasAtras(1),
+    },
+    {
+      title: "Mi video privado",
+      description: "Solo lo ven María y los administradores.",
+      author: { userId: maria._id, username: maria.username },
+      category: { categoryId: tecnologia._id, name: tecnologia.name },
+      visibility: "private",
+      videoFile: await subirEjemplo("video-ejemplo.mp4", "videos", "video/mp4"),
+      thumbnailFile: await subirEjemplo("miniatura-privada.png", "thumbnails", "image/png"),
+      views: 0,
+      publishedAt: diasAtras(0),
+    },
+  ]);
+
   //5. Comentarios
   const comentarios: Array<[number, typeof maria, string]> = [
     [0, carlos, "Muy claro, justo lo que necesitaba para mi proyecto."],
@@ -117,7 +165,7 @@ async function seed(): Promise<void> {
     [10, maria, "Ideal para los días con poco tiempo."],
     [11, luis, "Qué golazo el segundo."],
   ];
-  await CommentModel.create(
+  const comentariosCreados = await CommentModel.create(
     comentarios.map(([indiceVideo, autor, content], i) => ({
       video: videos[indiceVideo]._id,
       author: { userId: autor._id, username: autor.username },
@@ -154,12 +202,95 @@ async function seed(): Promise<void> {
     await VideoModel.updateOne({ _id: videos[i]._id }, { $set: { likesCount: total } }, { timestamps: false });
   }
 
+  // 7. Respuestas: [índice del comentario respondido, autor, texto]. Una hora después del comentario original
+  const respuestas: Array<[number, typeof maria, string]> = [
+    [1, maria, "¡Sí! Ya estoy preparando la segunda parte."],
+    [1, carlos, "Yo también la espero."],
+    [7, carlos, "Te la paso por mensaje."],
+    [14, ana, "Sí, con pollo también queda muy bien."],
+  ];
+  const respuestasCreadas = await CommentModel.create(
+    respuestas.map(([indice, autor, content]) => ({
+      video: comentariosCreados[indice].video,
+      parent: comentariosCreados[indice]._id,
+      author: { userId: autor._id, username: autor.username },
+      content,
+      createdAt: new Date(comentariosCreados[indice].createdAt.getTime() + 60 * 60 * 1000),
+    }))
+  );
+
+  // 8. "Me gusta" en comentarios: [índice del comentario, usuario] (nadie a su propio comentario)
+  const likesComentarios: Array<[number, typeof maria]> = [
+    [0, maria], [0, sofia], [1, maria], [2, ana], [4, carlos], [6, luis], [12, ana], [12, sofia], [13, maria],
+  ];
+  await CommentLikeModel.create(
+    likesComentarios.map(([indice, usuario]) => ({ comment: comentariosCreados[indice]._id, user: usuario._id }))
+  );
+  for (let i = 0; i < comentariosCreados.length; i++) {
+    const total = likesComentarios.filter(([indice]) => indice === i).length;
+    if (total > 0) await CommentModel.updateOne({ _id: comentariosCreados[i]._id }, { $set: { likesCount: total } }, { timestamps: false });
+  }
+
+  // 9. Notificaciones: las mismas que habría creado el API con estos datos (nunca a uno mismo).
+  //    Las de hace más de 3 días ya están leídas, para que haya leídas y sin leer.
+  type Usuario = (typeof usuarios)[number];
+  const hace3Dias = diasAtras(3);
+  const notificaciones: Array<Record<string, any>> = [];
+  const notificar = (
+    recipient: unknown,
+    type: string,
+    actor: Usuario | null,
+    extra: { video?: unknown; comment?: unknown; excerpt?: string; createdAt?: Date } = {}
+  ) => {
+    if (actor && String(actor._id) === String(recipient)) return;
+    const createdAt = extra.createdAt ?? new Date();
+    notificaciones.push({
+      recipient,
+      type,
+      actor: actor ? { userId: actor._id, username: actor.username } : null,
+      video: extra.video ?? null,
+      comment: extra.comment ?? null,
+      excerpt: (extra.excerpt ?? "").slice(0, 120),
+      read: createdAt < hace3Dias,
+      createdAt,
+    });
+  };
+  const porId = new Map(usuarios.map((u) => [String(u._id), u]));
+  const autorDe = (c: { author: { userId: unknown } }) => porId.get(String(c.author.userId)) ?? null;
+  const videoPorId = new Map(videos.map((v) => [String(v._id), v]));
+
+  for (const u of usuarios) notificar(u._id, "welcome", null, { createdAt: diasAtras(14) });
+  for (const c of comentariosCreados) {
+    const video = videoPorId.get(String(c.video))!;
+    notificar(video.author.userId, "video_comment", autorDe(c), { video: c.video, comment: c._id, excerpt: c.content, createdAt: c.createdAt });
+  }
+  for (const r of respuestasCreadas) {
+    const original = comentariosCreados.find((c) => String(c._id) === String(r.parent))!;
+    const video = videoPorId.get(String(r.video))!;
+    const extra = { video: r.video, comment: r._id, excerpt: r.content, createdAt: r.createdAt };
+    notificar(original.author.userId, "comment_reply", autorDe(r), extra);
+    if (String(original.author.userId) !== String(video.author.userId)) {
+      notificar(video.author.userId, "video_comment", autorDe(r), extra);
+    }
+  }
+  for (const [indice, usuario] of likes) {
+    notificar(videos[indice].author.userId, "video_like", usuario, { video: videos[indice]._id, createdAt: diasAtras(indice % 5) });
+  }
+  for (const [indice, usuario] of likesComentarios) {
+    const c = comentariosCreados[indice];
+    notificar(c.author.userId, "comment_like", usuario, { video: c.video, comment: c._id, excerpt: c.content, createdAt: diasAtras(indice % 4) });
+  }
+  await NotificationModel.create(notificaciones);
+
   console.log("\nDatos de prueba cargados:");
   console.log(`  Usuarios:     ${await UserModel.countDocuments()}`);
   console.log(`  Categorías:   ${await CategoryModel.countDocuments()}`);
-  console.log(`  Videos:       ${await VideoModel.countDocuments()}`);
+  console.log(`  Videos:       ${await VideoModel.countDocuments()} (2 con archivos en ${usaAlmacenamientoLocal() ? "uploads/ (local)" : "la nube"}, 1 privado)`);
   console.log(`  Comentarios:  ${await CommentModel.countDocuments()}`);
   console.log(`  Reacciones:   ${await ReactionModel.countDocuments()}`);
+  console.log(`  Respuestas:   ${await CommentModel.countDocuments({ parent: { $ne: null } })}`);
+  console.log(`  Me gusta en comentarios: ${await CommentLikeModel.countDocuments()}`);
+  console.log(`  Notificaciones: ${await NotificationModel.countDocuments()}`);
   console.log("\nCuentas de prueba:");
   console.log(`  admin@videohub.com  /  ${PASSWORD_ADMIN}   (rol admin)`);
   console.log(`  maria@videohub.com  /  ${PASSWORD_USUARIOS}  (rol user; también carlos, ana, luis y sofia @videohub.com)`);

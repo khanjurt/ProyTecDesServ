@@ -1,4 +1,4 @@
-<section class="admin-pagina">
+<section class="admin-pagina" id="admin">
   <div class="panel-cabecera">
     <div>
       <h1>Panel de administración</h1>
@@ -7,31 +7,130 @@
     <span class="etiqueta etiqueta-admin">Administrador</span>
   </div>
 
-<dl class="admin-metricas">
-    <div class="tarjeta-panel"><dt>Usuarios registrados</dt><dd>{{users}}</dd></div>
-    <div class="tarjeta-panel"><dt>Videos publicados</dt><dd>{{videos}}</dd></div>
-    <div class="tarjeta-panel"><dt>Categorías</dt><dd>{{categories}}</dd></div>
-    <div class="tarjeta-panel"><dt>Comentarios</dt><dd>{{comments}}</dd></div>
+  <dl class="admin-metricas">
+    <div class="tarjeta-panel"><dt>Usuarios registrados</dt><dd id="metrica-usuarios">{{users}}</dd></div>
+    <div class="tarjeta-panel"><dt>Videos publicados</dt><dd id="metrica-videos">{{videos}}</dd></div>
+    <div class="tarjeta-panel"><dt>Categorías</dt><dd id="metrica-categorias">{{categories}}</dd></div>
+    <div class="tarjeta-panel"><dt>Comentarios</dt><dd id="metrica-comentarios">{{comments}}</dd></div>
   </dl>
 
-  <div class="tarjeta-panel">
-    <h2>Usuarios recientes</h2>
-    <div class="tabla-contenedor">
-      <table class="tabla">
-        <thead>
-          <tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Registro</th></tr>
-        </thead>
-        <tbody>
-          {{#each ultimosUsuarios}}
-            <tr>
-              <td><a href="/api/users/{{_id}}">{{username}}</a></td>
-              <td>{{email}}</td>
-              <td>{{#if (igual role "admin")}}<span class="etiqueta etiqueta-admin">admin</span>{{else}}<span class="etiqueta">user</span>{{/if}}</td>
-              <td>{{fecha createdAt}}</td>
-            </tr>
-          {{/each}}
-        </tbody>
-      </table>
+  {{!-- ===================== Usuarios ===================== --}}
+  <div class="tarjeta-panel" id="usuarios">
+    <div class="admin-seccion-cabecera">
+      <h2>Usuarios <span class="contador">{{totalFiltrados}}</span></h2>
+      <form class="admin-filtro" action="/admin#usuarios" method="get">
+        <label class="orden" for="filtro-role">Mostrar
+          <select id="filtro-role" name="role">
+            <option value=""{{#unless role}} selected{{/unless}}>Todos los roles</option>
+            <option value="user"{{#if (igual role "user")}} selected{{/if}}>Solo usuarios</option>
+            <option value="admin"{{#if (igual role "admin")}} selected{{/if}}>Solo administradores</option>
+          </select>
+        </label>
+        <button class="boton-contorno" type="submit">Aplicar</button>
+      </form>
     </div>
+
+    {{#if usuarios.length}}
+      <div class="tabla-contenedor">
+        <table class="tabla" id="tabla-usuarios">
+          <caption class="solo-lectores">Usuarios, del más reciente al más antiguo</caption>
+          <thead>
+            <tr><th scope="col">Usuario</th><th scope="col">Correo</th><th scope="col">Verificado</th><th scope="col">Rol</th><th scope="col">Registro</th><th scope="col"><span class="solo-lectores">Acciones</span></th></tr>
+          </thead>
+          <tbody>
+            {{#each usuarios}}
+              <tr data-user-id="{{_id}}" data-username="{{username}}" data-role="{{role}}">
+                <th scope="row"><a href="/users/{{_id}}">{{username}}</a>{{#if esYo}} <span class="meta">(tú)</span>{{/if}}</th>
+                <td>{{email}}</td>
+                <td>{{#if emailVerified}}Sí{{else}}<span class="meta">No</span>{{/if}}</td>
+                <td data-campo="rol">{{#if (igual role "admin")}}<span class="etiqueta etiqueta-admin">admin</span>{{else}}<span class="etiqueta">user</span>{{/if}}</td>
+                <td>{{fecha createdAt}}</td>
+                <td class="tabla-acciones">
+                  {{#if esYo}}
+                    <span class="meta">Tu cuenta se administra en <a href="/profile">Mi perfil</a></span>
+                  {{else}}
+                    <button class="boton-texto" type="button" data-accion="rol">{{#if (igual role "admin")}}Quitar admin{{else}}Hacer admin{{/if}}</button>
+                    <button class="boton-texto boton-texto-peligro" type="button" data-accion="eliminar-usuario">Eliminar</button>
+                  {{/if}}
+                </td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="vacio">No hay usuarios con ese rol.</p>
+    {{/if}}
+
+    <nav class="paginacion" aria-label="Páginas de usuarios">
+      {{#if anterior}}<a class="paginacion-paso" href="{{anterior}}">← Anterior</a>{{/if}}
+      <span class="meta">Página {{pagina}} de {{paginas}}</span>
+      {{#if siguiente}}<a class="paginacion-paso" href="{{siguiente}}">Siguiente →</a>{{/if}}
+    </nav>
   </div>
+
+  {{!-- ===================== Categorías ===================== --}}
+  <div class="tarjeta-panel" id="categorias">
+    <h2>Categorías <span class="contador" id="contador-categorias">{{categorias.length}}</span></h2>
+
+    <form class="admin-nueva-categoria" id="form-nueva-categoria" novalidate>
+      <div class="campo">
+        <label for="nc-name">Nombre</label>
+        <input id="nc-name" name="name" type="text" required maxlength="50" placeholder="Ej. Ciencia">
+      </div>
+      <div class="campo">
+        <label for="nc-description">Descripción <span class="meta">(opcional)</span></label>
+        <input id="nc-description" name="description" type="text" maxlength="300">
+      </div>
+      <button class="boton-principal" type="submit">Agregar categoría</button>
+    </form>
+
+    {{#if categorias.length}}
+      <div class="tabla-contenedor">
+        <table class="tabla" id="tabla-categorias">
+          <caption class="solo-lectores">Categorías por nombre</caption>
+          <thead>
+            <tr><th scope="col">Nombre</th><th scope="col">Descripción</th><th scope="col"><span class="solo-lectores">Acciones</span></th></tr>
+          </thead>
+          <tbody>
+            {{#each categorias}}
+              <tr data-category-id="{{_id}}" data-name="{{name}}" data-description="{{description}}">
+                <th scope="row">{{name}}</th>
+                <td class="tabla-texto">{{#if description}}{{description}}{{else}}<span class="meta">Sin descripción</span>{{/if}}</td>
+                <td class="tabla-acciones">
+                  <button class="boton-texto" type="button" data-accion="editar-categoria">Editar</button>
+                  <button class="boton-texto boton-texto-peligro" type="button" data-accion="eliminar-categoria">Eliminar</button>
+                </td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="vacio" id="categorias-vacio">Todavía no hay categorías.</p>
+    {{/if}}
+  </div>
+
+  <p class="meta">Para moderar un video o un comentario, ábrelo: como administrador puedes editar o eliminar cualquier video y eliminar cualquier comentario desde su página.</p>
 </section>
+
+<dialog class="dialogo" id="dialogo-categoria" aria-labelledby="dialogo-categoria-titulo">
+  <form id="form-editar-categoria" novalidate>
+    <h2 id="dialogo-categoria-titulo">Editar categoría</h2>
+    <div class="campo">
+      <label for="ec-name">Nombre</label>
+      <input id="ec-name" name="name" type="text" required maxlength="50" aria-describedby="ec-name-ayuda">
+      <small class="ayuda" id="ec-name-ayuda">Si cambias el nombre, también se actualiza en los videos de esta categoría.</small>
+    </div>
+    <div class="campo">
+      <label for="ec-description">Descripción <span class="meta">(opcional)</span></label>
+      <textarea id="ec-description" name="description" rows="3" maxlength="300"></textarea>
+    </div>
+    <div class="dialogo-botones">
+      <button class="boton-texto" type="button" data-cerrar>Cancelar</button>
+      <button class="boton-principal" type="submit">Guardar cambios</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="/js/paginas/admin.js"></script>

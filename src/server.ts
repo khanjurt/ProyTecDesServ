@@ -1,6 +1,8 @@
 import "dotenv/config";
+import http from "node:http";
 import mongoose from "mongoose";
 import { logger } from "./config/logger.js";
+import { initSocketServer } from "./config/socket.js";
 import app from "./app.js";
 
 const port = process.env.PORT || 3000;
@@ -42,10 +44,13 @@ async function start() {
     process.exit(1);
   }
 
-  app.listen(port, () => {
+  // Servidor HTTP explícito compartido entre Express y Socket.IO en el mismo puerto
+  const server = http.createServer(app);
+  initSocketServer(server);
+  server.listen(port, () => {
     logger.info(
       { port: Number(port), env: process.env.NODE_ENV || "development", logLevel: logger.level },
-      `VideoHub disponible en http://localhost:${port} (API en /api)`
+      `VideoHub disponible en http://localhost:${port} (API en /api, Socket.IO activo)`
     );
   });
 }

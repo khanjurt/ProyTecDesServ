@@ -40,6 +40,14 @@ export const patchUserBody = z
 // PATCH /users/:id/role solo admins
 export const roleBody = z.object({ role: z.enum(["user", "admin"]) }).strict();
 
+// GET /admin?page=&role= (vista). Como en el listado de videos, un valor mal escrito en la URL usa el de por defecto.
+export const adminPageQuery = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1).catch(1),
+    role: z.preprocess((v: unknown) => (v === "" ? undefined : v), z.enum(["user", "admin"]).optional()).catch(undefined),
+  })
+  .strict();
+
 // GET /users?role=
 export const listUsersQuery = z
   .object({ role: z.enum(["user", "admin"]).optional() })
@@ -71,6 +79,15 @@ export const verifyEmailQuery = z
 export const forgotPasswordBody = z
   .object({
     email: z.string().trim().toLowerCase().email("Debe ser un correo válido"),
+  })
+  .strict();
+
+// POST /auth/change-password
+// La contraseña actual es obligatoria si la cuenta tiene una; las cuentas solo de Google la crean sin ella.
+export const changePasswordBody = z
+  .object({
+    currentPassword: z.string().optional(),
+    newPassword: camposPerfil.password,
   })
   .strict();
 

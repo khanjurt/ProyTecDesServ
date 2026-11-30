@@ -59,6 +59,7 @@ const videoFields = {
   description: text(2000, "Primeros pasos con MongoDB"),
   videoUrl: url("https://example.com/videos/mongodb.mp4"),
   thumbnailUrl: url("https://example.com/thumbs/mongodb.jpg"),
+  visibility: { type: "string", enum: ["public", "private"], default: "public", description: "private: solo lo ven el autor y los admins" },
   categoryId: { ...id, description: "Id de una categoría existente" },
 };
 const categoryFields = { name: text(50, "Tecnología", 1), description: text(300, "Programación y ciencia") };
@@ -71,7 +72,7 @@ const definition: swaggerJSDoc.OAS3Definition = {
   openapi: "3.0.3",
   info: {
     title: "VideoHub API",
-    version: "3.0.0",
+    version: "4.0.0",
     description:
       "Para probar rutas protegidas: ejecuta `POST /auth/login` (por ejemplo `admin@videohub.com` / `Admin123!`), " +
       "copia el `token` y pégalo en **Authorize** sin escribir `Bearer`. Los errores tienen la forma " +
@@ -83,9 +84,12 @@ const definition: swaggerJSDoc.OAS3Definition = {
     { name: "Auth", description: "Registro, sesión, verificación de correo, recuperación de contraseña y Google" },
     { name: "Users" },
     { name: "Videos", description: "Consultar es público; publicar exige correo verificado" },
+    { name: "Archivos", description: "Archivo del video y miniatura, guardados en el almacenamiento en la nube (Cloudflare R2)" },
+    { name: "Transcripción", description: "Servicio de terceros (Groq Whisper) para transcribir el audio de videos subidos" },
     { name: "Comments" },
     { name: "Reactions", description: "Me gusta; cada usuario ve solo los suyos" },
     { name: "Categories", description: "Solo el admin las administra" },
+    { name: "Notifications", description: "Notificaciones del usuario con sesión; cada quien ve solo las suyas" },
   ],
   components: {
     securitySchemes: {
@@ -123,18 +127,104 @@ const definition: swaggerJSDoc.OAS3Definition = {
         description: videoFields.description,
         author: ref("AuthorSnapshot"),
         category: ref("CategorySnapshot"),
-        videoUrl: videoFields.videoUrl,
+        videoUrl: { ...videoFields.videoUrl, description: "URL externa (opcional, vacía si el video se subió como archivo)" },
         thumbnailUrl: videoFields.thumbnailUrl,
+        visibility: videoFields.visibility,
+        videoFile: { allOf: [ref("VideoFile")], nullable: true, description: "Archivo del video subido (null si no tiene)" },
+        thumbnailFile: { allOf: [ref("VideoFile")], nullable: true, description: "Miniatura subida (null si no tiene)" },
+        transcription: { allOf: [ref("VideoTranscription")], nullable: true, description: "Transcripción generada con Groq Whisper (null si aún no se genera)" },
         views: { type: "integer", example: 120 },
         likesCount: { type: "integer", example: 8 },
         publishedAt: date,
         updatedAt: date,
         __v: { type: "integer" },
       }),
+      VideoFile: {
+        type: "object",
+        description: "Metadatos de un archivo guardado en el almacenamiento. El archivo en sí no está en la base de datos.",
+        properties: {
+          key: { type: "string", description: "Clave en el bucket, generada por el servidor", example: "thumbnails/2f1c9a52-6a1e-4c1b-9a43-0d8a5b1f7e21.png" },
+          originalName: { type: "string", description: "Nombre con el que se subió (solo informativo)", example: "portada.png" },
+          mimeType: { type: "string", enum: ["video/mp4", "video/webm", "image/jpeg", "image/png", "image/webp"], example: "image/png" },
+          size: { type: "integer", description: "Tamaño en bytes", example: 48213 },
+          owner: { ...id, description: "Quién lo subió" },
+          uploadedAt: date,
+          url: { type: "string", description: "Ruta del API para verlo o descargarlo (redirige a una URL firmada)", example: "/api/videos/665f1b2c9d3e4a5b6c7d8e9f/files/thumbnail" },
+        },
+      },
+      VideoTranscription: {
+        type: "object",
+        description: "Transcripción generada con Groq Whisper y transformada al modelo de VideoHub.",
+        properties: {
+          text: { type: "string", example: "Hola, bienvenidos a VideoHub. Este es un video de ejemplo para probar la transcripción automática." },
+          language: { type: "string", example: "Spanish" },
+          durationSeconds: { type: "number", nullable: true, example: 5.4 },
+          model: { type: "string", example: "whisper-large-v3-turbo" },
+          provider: { type: "string", enum: ["groq"], example: "groq" },
+          generatedAt: date,
+        },
+      },
+      VideoTranscriptionResponse: {
+        type: "object",
+        properties: {
+          videoId: id,
+          transcription: ref("VideoTranscription"),
+        },
+      },
+      TranscribeInput: input({
+        language: {
+          type: "string",
+          pattern: "^[a-z]{2}$",
+          description: "Opcional: código de idioma ISO-639-1 de 2 letras (ej. es, en). Si se omite, Whisper lo detecta automáticamente.",
+          example: "es",
+        },
+      }),
+      VideoViews: { type: "object", required: ["views"], properties: { views: { type: "integer", minimum: 1, example: 1521 } } },
       Pagination: { type: "object", properties: { page: { type: "integer" }, limit: { type: "integer" }, total: { type: "integer" }, pages: { type: "integer" } } },
       VideoList: { type: "object", properties: { data: { type: "array", items: ref("Video") }, pagination: ref("Pagination") } },
       Category: model({ ...categoryFields, createdBy: id, createdAt: date, updatedAt: date, __v: { type: "integer" } }),
-      Comment: model({ video: id, author: ref("AuthorSnapshot"), content: text(1000, "¡Excelente video!"), createdAt: date, updatedAt: date, __v: { type: "integer" } }),
+      Comment: model({
+        video: id,
+        author: ref("AuthorSnapshot"),
+        parent: { ...id, nullable: true, description: "null en un comentario principal; en una respuesta, el comentario respondido" },
+        content: text(1000, "¡Excelente video!"),
+        likesCount: { type: "integer", minimum: 0, example: 3 },
+        likedByMe: { type: "boolean", description: "Solo en los listados y el detalle: si el usuario con sesión le dio me gusta" },
+        createdAt: date,
+        updatedAt: date,
+        __v: { type: "integer" },
+      }),
+      CommentThread: {
+        allOf: [
+          ref("Comment"),
+          {
+            type: "object",
+            properties: { replies: { type: "array", description: "Respuestas, de la más antigua a la más reciente", items: ref("Comment") } },
+          },
+        ],
+      },
+      CommentLikeResult: { type: "object", properties: { liked: { type: "boolean" }, likesCount: { type: "integer", minimum: 0 } } },
+      CommentDeleteResult: { type: "object", properties: { message: { type: "string", example: "Comentario eliminado correctamente" }, deletedReplies: { type: "integer", minimum: 0, example: 2 } } },
+      Notification: model({
+        recipient: id,
+        type: { type: "string", enum: ["video_comment", "comment_reply", "video_like", "comment_like", "welcome"] },
+        actor: { allOf: [ref("AuthorSnapshot")], nullable: true, description: "Quién la generó; null en la bienvenida" },
+        video: { ...id, nullable: true },
+        comment: { ...id, nullable: true },
+        excerpt: { type: "string", description: "Inicio del comentario (hasta 120 caracteres)", example: "¡Excelente video!" },
+        read: { type: "boolean" },
+        createdAt: date,
+        __v: { type: "integer" },
+      }),
+      NotificationList: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { allOf: [ref("Notification"), { type: "object", properties: { videoTitle: { type: "string", nullable: true } } }] } },
+          pagination: ref("Pagination"),
+          unreadCount: { type: "integer", minimum: 0, example: 3 },
+        },
+      },
+      ReadAllResult: { type: "object", properties: { updated: { type: "integer", example: 3 }, unreadCount: { type: "integer", example: 0 } } },
       Reaction: model({ video: id, user: id, type: { type: "string", enum: ["like"] }, createdAt: date, __v: { type: "integer" } }),
 
       // Cuerpos de entrada (mismas reglas que los validadores de zod)
@@ -147,11 +237,18 @@ const definition: swaggerJSDoc.OAS3Definition = {
       TokenInput: input({ token }, ["token"]),
       ForgotPasswordInput: input({ email: email("carlos@videohub.com") }, ["email"]),
       ResetPasswordInput: input({ token, password }, ["token", "password"]),
-      VideoInput: input(videoFields, ["title", "videoUrl", "categoryId"]),
+      ChangePasswordInput: input(
+        { currentPassword: { type: "string", format: "password", description: "Obligatoria si la cuenta ya tiene contraseña", example: "Usuario123!" }, newPassword: { ...password, example: "NuevaClave456!" } },
+        ["newPassword"]
+      ),
+      VideoInput: input(videoFields, ["title", "categoryId"]),
       VideoPatchInput: partial(videoFields),
       CategoryInput: input(categoryFields, ["name"]),
       CategoryPatchInput: partial(categoryFields),
-      CommentCreateInput: input({ video: id, content: text(1000, "¡Excelente video!", 1) }, ["video", "content"]),
+      CommentCreateInput: input(
+        { video: id, content: text(1000, "¡Excelente video!", 1), parent: { ...id, description: "Opcional: id del comentario principal al que se responde" } },
+        ["video", "content"]
+      ),
       CommentContentInput: input({ content: text(1000, "Comentario editado", 1) }, ["content"]),
       ReactionInput: input({ video: id, type: { type: "string", enum: ["like"], default: "like" } }, ["video"]),
     },
@@ -161,6 +258,14 @@ const definition: swaggerJSDoc.OAS3Definition = {
       CategoryId: idParam("Id de la categoría"),
       CommentId: idParam("Id del comentario"),
       ReactionId: idParam("Id de la reacción"),
+      NotificationId: idParam("Id de la notificación"),
+      FileType: {
+        in: "path",
+        name: "tipo",
+        required: true,
+        description: "`video` (el archivo del video) o `thumbnail` (la miniatura)",
+        schema: { type: "string", enum: ["video", "thumbnail"] },
+      },
     },
     responses: {
       ValidationError: error("Datos inválidos", "Datos inválidos", { details: [{ field: "email", message: "Debe ser un correo válido" }] }),
@@ -171,6 +276,39 @@ const definition: swaggerJSDoc.OAS3Definition = {
       Conflict: error("Valor duplicado o recurso en uso", "Ya existe un registro con esos datos"),
       InvalidToken: error("Token inválido, expirado o ya usado", "Token de verificación inválido, expirado o ya utilizado"),
       MethodNotAllowed: error("Las reacciones no se editan", "Las reacciones no se pueden editar; elimínela y cree otra"),
+      FileRequired: error("Falta el archivo o viene en otro campo", 'Falta el archivo: envíalo por multipart/form-data en el campo "file"', { code: "FILE_REQUIRED" }),
+      FileTooLarge: error("El archivo excede el tamaño máximo", "El archivo excede el tamaño máximo permitido", { code: "FILE_TOO_LARGE" }),
+      InvalidFileType: error(
+        "El tipo no está permitido o el contenido no coincide con la extensión",
+        "Tipo de archivo no permitido. Para thumbnail se aceptan: image/jpeg, image/png, image/webp",
+        { code: "INVALID_FILE_TYPE" }
+      ),
+      StorageUnavailable: error("El almacenamiento en la nube no respondió", "El almacenamiento de archivos no está disponible, intenta más tarde", { code: "STORAGE_UNAVAILABLE" }),
+      VideoFileRequired: error(
+        "El video no tiene un archivo subido para transcribir o los datos son inválidos",
+        "El video no tiene un archivo subido para transcribir. Sube primero un archivo con POST /api/videos/:id/files/video",
+        { code: "VIDEO_FILE_REQUIRED" }
+      ),
+      TranscriptionFileTooLarge: error(
+        "El archivo del video excede el límite aceptado por Groq Whisper (25 MB)",
+        "El archivo del video supera el límite de 25 MB admitido por el servicio de transcripción",
+        { code: "TRANSCRIPTION_FILE_TOO_LARGE" }
+      ),
+      ExternalServiceError: error(
+        "El servicio externo (Groq) rechazó la solicitud o devolvió una respuesta inválida",
+        "El servicio externo de transcripción rechazó la solicitud",
+        { code: "EXTERNAL_SERVICE_ERROR" }
+      ),
+      ExternalServiceUnavailable: error(
+        "El servicio externo (Groq) no está configurado o no responde",
+        "El servicio externo de transcripción no está disponible, intenta más tarde",
+        { code: "EXTERNAL_SERVICE_UNAVAILABLE" }
+      ),
+      ExternalServiceTimeout: error(
+        "La llamada al servicio externo (Groq) superó el tiempo límite (GROQ_TIMEOUT_MS)",
+        "El servicio externo de transcripción tardó demasiado en responder",
+        { code: "EXTERNAL_SERVICE_TIMEOUT" }
+      ),
       GoogleNotConfigured: error("Google no está configurado", "El inicio de sesión con Google no está configurado en el servidor"),
     },
   },

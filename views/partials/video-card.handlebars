@@ -1,14 +1,17 @@
 <article class="tarjeta">
   <a href="/videos/{{_id}}" class="miniatura">
-    {{#if thumbnailUrl}}
+    {{!-- La miniatura subida tiene prioridad sobre la URL externa --}}
+    {{#if thumbnailFile}}
+      <img src="/api/videos/{{_id}}/files/thumbnail" alt="Miniatura de {{title}}" loading="lazy">
+    {{else if thumbnailUrl}}
       <img src="{{thumbnailUrl}}" alt="Miniatura de {{title}}" loading="lazy">
     {{else}}
       <div class="sin-miniatura">▶</div>
     {{/if}}
   </a>
-  <h3><a href="/videos/{{_id}}">{{title}}</a></h3>
+  <h3><a href="/videos/{{_id}}">{{title}}</a>{{#if (igual visibility "private")}} <span class="etiqueta etiqueta-privado">Privado</span>{{/if}}</h3>
   <p class="meta">
-    {{author.username}} · <span class="etiqueta">{{category.name}}</span>
+    <a class="enlace-autor" href="/users/{{author.userId}}">{{author.username}}</a> · <span class="etiqueta">{{category.name}}</span>
   </p>
   <p class="meta">{{views}} vistas · {{likesCount}} me gusta · {{fecha publishedAt}}</p>
 </article>

@@ -42,6 +42,8 @@ const SENSITIVE_KEYS = [
   "refreshToken",
   "idToken",
   "apiKey",
+  "groqApiKey",
+  "x-api-key",
   "secret",
   "authorization",
   "cookie",
