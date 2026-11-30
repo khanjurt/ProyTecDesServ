@@ -394,3 +394,4 @@ button:disabled { opacity: .65; cursor: not-allowed; }
 .detalle-transcripcion { margin-top: 1rem; padding: 1rem 1.15rem; border: 1px solid var(--borde, #e5e7eb); border-radius: 10px; background: var(--superficie-suave, #f9fafb); }
 .transcripcion-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.6rem; }
 .transcripcion-cabecera h2 { margin: 0; font-size: 1rem; }
+}
