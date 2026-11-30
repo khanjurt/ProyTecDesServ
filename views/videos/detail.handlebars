@@ -59,6 +59,33 @@
         <p class="vacio">Este video no tiene descripción.</p>
       {{/if}}
     </div>
+
+    {{#if (o video.transcription (o (igual puedeEditar true) false))}}
+    {{#if (o video.transcription video.videoFile)}}
+    <section class="detalle-transcripcion" id="transcripcion-bloque" aria-labelledby="transcripcion-titulo">
+      <header class="transcripcion-cabecera">
+        <div>
+          <h2 id="transcripcion-titulo">Transcripción (IA)</h2>
+          <p class="meta" id="transcripcion-meta">
+            {{#if video.transcription}}
+              Idioma: {{video.transcription.language}} · Modelo: {{video.transcription.model}} · Generada el {{fecha video.transcription.generatedAt}}
+            {{else}}
+              Aún no se ha generado la transcripción para este video.
+            {{/if}}
+          </p>
+        </div>
+        {{#if puedeEditar}}{{#if video.videoFile}}
+          <button class="boton-contorno" type="button" id="generar-transcripcion">
+            {{#if video.transcription}}Regenerar transcripción{{else}}Generar transcripción{{/if}}
+          </button>
+        {{/if}}{{/if}}
+      </header>
+      <p class="detalle-texto{{#unless video.transcription}} vacio{{/unless}}" id="transcripcion-texto">
+        {{#if video.transcription}}{{video.transcription.text}}{{else}}Haz clic en «Generar transcripción» para transcribir el audio con Groq Whisper.{{/if}}
+      </p>
+    </section>
+    {{/if}}
+    {{/if}}
   </article>
 
   {{#if puedeEditar}}

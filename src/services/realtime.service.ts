@@ -77,6 +77,16 @@ export interface VideoDeletedEventPayload {
   deletedAt: string;
 }
 
+export interface VideoTranscribedEventPayload {
+  type: "video:transcribed";
+  videoId: string;
+  title: string;
+  language: string;
+  preview: string;
+  model: string;
+  generatedAt: string;
+}
+
 /**
  * Envía en tiempo real una notificación recién persistida en MongoDB
  * exclusivamente a la room personal del destinatario (`user:<recipientId>`).
@@ -339,5 +349,44 @@ export function emitVideoDeleted(params: {
   getLogger("realtime").debug(
     { event: "video:deleted", videoId: params.videoId, rooms },
     "Evento de video eliminado emitido"
+  );
+}
+
+/**
+ * Emite `video:transcribed` tras guardar la transcripción de Groq Whisper en MongoDB.
+ * Si el video es privado, solo se entrega al autor, su room de gestión y administradores.
+ */
+export function emitVideoTranscribed(params: {
+  videoId: string;
+  title: string;
+  visibility: VideoVisibility;
+  videoAuthorId: string;
+  language: string;
+  preview: string;
+  model: string;
+  generatedAt: Date;
+}): void {
+  const io = getIO();
+  if (!io) return;
+
+  const payload: VideoTranscribedEventPayload = {
+    type: "video:transcribed",
+    videoId: params.videoId,
+    title: params.title,
+    language: params.language,
+    preview: params.preview,
+    model: params.model,
+    generatedAt: params.generatedAt.toISOString(),
+  };
+
+  const rooms =
+    params.visibility === "private"
+      ? [`user:${params.videoAuthorId}`, `video:manage:${params.videoId}`, "role:admin"]
+      : [`user:${params.videoAuthorId}`, `video:${params.videoId}`, `video:manage:${params.videoId}`];
+
+  io.to(rooms).emit("video:transcribed", payload);
+  getLogger("realtime").debug(
+    { event: "video:transcribed", videoId: params.videoId, visibility: params.visibility, rooms },
+    "Evento de transcripción completada emitido"
   );
 }

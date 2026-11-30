@@ -42,6 +42,7 @@ El proyecto es un **monorepo**: en un mismo repositorio viven la **API REST** (`
 | **Cloudflare R2** + **@aws-sdk/client-s3** + **@aws-sdk/s3-request-presigner** | Almacenamiento de los archivos en la nube (compatible con S3) y URLs firmadas de corta duración (Entrega 4). |
 | **swagger-jsdoc** + **swagger-ui-express** | Generan la especificación OpenAPI 3 desde comentarios `@openapi` en las rutas y la sirven en `/docs`. |
 | **Socket.IO** (`socket.io` + `socket.io-client`) | Comunicación bidireccional en tiempo real autenticada por JWT/cookie con rooms y notificaciones. |
+| **Groq API (Whisper)** | Servicio de terceros para transcripción automática del audio de videos subidos (`whisper-large-v3-turbo`). |
 
 `jsonwebtoken` se usa para la autenticación de la entrega 2. `multer` queda reservado para la subida de archivos.
 
@@ -95,6 +96,11 @@ La base de datos ya apunta al MongoDB local del siguiente paso. Hay que llenar l
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Llaves del token de R2 con permiso **Object Read & Write** solo sobre el bucket | Vacías |
 | `SIGNED_URL_MINUTES` | Minutos que dura una URL firmada para ver o descargar un archivo | `5` |
 | `MAX_VIDEO_MB`, `MAX_THUMBNAIL_MB` | Tamaño máximo del archivo del video y de la miniatura | `50` y `2` |
+| `GROQ_API_KEY` | Llave gratuita de Groq (https://console.groq.com) para transcripción con Whisper | Vacía |
+| `GROQ_API_URL` | URL base del API de Groq (permite pruebas de fallo o timeout) | `https://api.groq.com/openai/v1` |
+| `GROQ_MODEL` | Modelo Whisper de transcripción | `whisper-large-v3-turbo` |
+| `GROQ_TIMEOUT_MS` | Tiempo límite (ms) por llamada a Groq (`AbortSignal.timeout`) | `15000` |
+| `GROQ_MAX_FILE_MB` | Tamaño máximo (MB) aceptado antes de enviar a Groq | `25` |
 | `LOG_LEVEL` | Nivel mínimo del log (`fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`) | `debug` en desarrollo, `info` en producción |
 
 ### 3. Levantar la base de datos (MongoDB en Docker)
@@ -529,7 +535,6 @@ Todo lo de `/profile` llama al API desde `public/js/paginas/perfil.js`. Después
 
 - **Por qué un endpoint aparte para la contraseña:** `PATCH /api/users/:id` cambia la contraseña sin pedir la actual (es el contrato de la Entrega 2). `POST /api/auth/change-password` sí la pide: si alguien encuentra una sesión abierta, no puede quedarse con la cuenta.
 - **Verificar con la sesión iniciada:** el enlace del correo lleva a `/profile?verified=1` si el navegador tiene la sesión de ese mismo usuario, y al login en cualquier otro caso.
-- **Subir video** se muestra deshabilitado con "Próximamente" hasta que se implemente.
 
 ### Listado de videos (`/videos`)
 
@@ -726,6 +731,45 @@ Todas las líneas del servicio de correo llevan `module: "mail"` y el `reqId` de
 - **Un correo que falla no cambia la respuesta:** queda un `warn` y la petición responde lo mismo. Si no hay SMTP ni acceso a Ethereal, cada correo queda como `warn` "Correo no enviado" en lugar de fingir que salió.
 - `forgot-password` responde igual exista o no el correo, pero el log sí distingue los casos (*Enlace de restablecimiento generado* o *Recuperación solicitada para un correo no registrado*), para poder revisar intentos sospechosos.
 
+## Servicio de terceros (Transcripción con Groq Whisper)
+
+VideoHub integra la API de transcripción de audio de **Groq (Whisper)** para generar automáticamente la transcripción de cualquier video que tenga un archivo subido en el almacenamiento (Cloudflare R2 o modo local), guardándola dentro del modelo propio `Video` en MongoDB.
+
+- **Un solo módulo cliente:** toda la comunicación HTTP con Groq vive exclusivamente en `src/services/groq.client.ts` (usa `fetch` nativo, `FormData` y `AbortSignal.timeout(GROQ_TIMEOUT_MS)`). Ningún controlador arma URLs ni encabezados del proveedor.
+- **Transformación al modelo propio:** no se reenvía la respuesta cruda de Groq; se valida y transforma al subdocumento `video.transcription` (`{ text, language, durationSeconds, model, provider: "groq", generatedAt }`). Si se reemplaza o elimina el archivo del video, la transcripción anterior se limpia automáticamente.
+- **Endpoints que lo usan:**
+  - `POST /api/videos/:id/transcription` (autor del video o admin; body opcional `{ "language": "es" }`): lee el archivo desde `storage.service.ts`, lo envía a Groq (límite `GROQ_MAX_FILE_MB=25` MB), guarda la transcripción en MongoDB y emite el evento `video:transcribed`.
+  - `GET /api/videos/:id/transcription` (misma visibilidad que `GET /api/videos/:id`): devuelve la transcripción guardada (`404` si todavía no existe).
+  - `DELETE /api/videos/:id/transcription` (autor o admin): elimina la transcripción guardada.
+  - En la vista `/videos/:id`, el autor o un admin ven el botón **Generar transcripción** cuando el video tiene archivo subido.
+- **Qué datos se envían a Groq:** únicamente el archivo de video (`file`), el identificador del modelo (`GROQ_MODEL`), `response_format=verbose_json` y el código de idioma opcional (`language`). No se envían datos personales de usuarios ni tokens de sesión.
+
+### Cómo crear la cuenta gratuita y configurar Groq (paso a paso)
+
+1. Entra a <https://console.groq.com> y crea una cuenta gratuita (puedes entrar con Google o GitHub; no pide tarjeta de crédito).
+2. En el menú izquierdo abre **API Keys** y haz clic en **Create API Key**.
+3. Ponle un nombre (por ejemplo `videohub-local`), copia la llave (empieza con `gsk_...`) y agrégala a tu `.env`:
+   ```dotenv
+   GROQ_API_KEY=gsk_tu_llave_aqui
+   GROQ_API_URL=https://api.groq.com/openai/v1
+   GROQ_MODEL=whisper-large-v3-turbo
+   GROQ_TIMEOUT_MS=15000
+   GROQ_MAX_FILE_MB=25
+   ```
+4. Reinicia el servidor y prueba `POST /api/videos/:id/transcription` sobre el video de ejemplo del seed desde Swagger (`/docs`), Postman (carpeta **16 - Servicio de terceros**) o la página del video.
+
+### Manejo de fallos, timeouts y logs
+
+Si Groq falla, el API no truena ni filtra mensajes, stacks o credenciales del servicio externo:
+
+| Escenario | HTTP | `error.code` | Cómo probarlo |
+|---|---|---|---|
+| Llave inválida (`401` de Groq), error `4xx` o respuesta JSON inválida | `502` | `EXTERNAL_SERVICE_ERROR` | Pon `GROQ_API_KEY=gsk_invalida` en `.env` y llama a `POST /api/videos/:id/transcription` |
+| Falta `GROQ_API_KEY`, error de red o fallo `5xx` de Groq | `503` | `EXTERNAL_SERVICE_UNAVAILABLE` | Deja `GROQ_API_KEY=` vacía o apunta `GROQ_API_URL=http://127.0.0.1:1` |
+| Tiempo límite excedido (`AbortSignal.timeout`) | `504` | `EXTERNAL_SERVICE_TIMEOUT` | Baja `GROQ_TIMEOUT_MS=1` en `.env` y llama al endpoint |
+
+Cada intento queda registrado en Pino (`module: "groq"`) con el `reqId` de la petición, `durationMs`, `model` y `upstreamStatus` (cuando aplica), **sin registrar nunca `GROQ_API_KEY` ni encabezados `Authorization`**.
+
 ## Tiempo real (Socket.IO)
 
 VideoHub levanta un servidor de **Socket.IO** (`src/config/socket.ts`) sobre el mismo servidor HTTP y puerto que Express (`src/server.ts`). Comparte la configuración de CORS con el API REST mediante `CORS_ORIGINS` en `.env` (`src/config/cors.ts`).
@@ -775,6 +819,7 @@ Los eventos del servidor se emiten desde `src/services/realtime.service.ts` (inv
 | `user:roleChanged` | servidor → cliente | Solo `user:<targetUserId>` y `role:admin` (además sincroniza `role:admin` en caliente) | `PATCH /api/users/:id/role` | `{ "type": "user:roleChanged", "userId": "...", "username": "maria_garcia", "previousRole": "user", "newRole": "admin", "changedBy": { "userId": "...", "username": "admin" }, "updatedAt": "2026-11-29T21:02:00.000Z" }` |
 | `video:published` | servidor → cliente | Todos los conectados (`io.emit`) si el video es **público**; solo `user:<authorId>` y `role:admin` si es **privado** | `POST /api/videos` | `{ "type": "video:published", "videoId": "...", "title": "Nuevo video", "visibility": "public", "category": { "categoryId": "...", "name": "Tecnología" }, "author": { "userId": "...", "username": "maria_garcia" }, "publishedAt": "2026-11-29T21:03:00.000Z" }` |
 | `video:deleted` | servidor → cliente | `user:<authorId>`, `video:<id>`, `video:manage:<id>` y `role:admin` | `DELETE /api/videos/:id` | `{ "type": "video:deleted", "videoId": "...", "title": "Nuevo video", "deletedBy": { "userId": "...", "username": "maria_garcia" }, "deletedAt": "2026-11-29T21:04:00.000Z" }` |
+| `video:transcribed` | servidor → cliente | `user:<authorId>`, `video:<id>` y `video:manage:<id>` si el video es público; solo `user:<authorId>`, `video:manage:<id>` y `role:admin` si es privado | `POST /api/videos/:id/transcription` | `{ "type": "video:transcribed", "videoId": "...", "title": "Video de ejemplo", "language": "Spanish", "preview": "Hola, bienvenidos a VideoHub...", "model": "whisper-large-v3-turbo", "generatedAt": "2026-11-29T21:05:00.000Z" }` |
 | `video:join` | cliente → servidor | Cualquier usuario autorizado para ver el video (`puedeVerVideo`; un video privado ajeno responde `NOT_FOUND`) | Suscribirse a actividad en vivo del video | `{ "videoId": "..." }` → ack `{ "ok": true, "room": "video:<id>" }` o `{ "ok": false, "code": "INVALID_ID" \| "NOT_FOUND" }` |
 | `video:leave` | cliente → servidor | Cualquier usuario autenticado | Salir de `video:<id>` | `{ "videoId": "..." }` → ack `{ "ok": true, "room": "video:<id>" }` |
 | `video:manage:join` | cliente → servidor | **Solo el autor del video o un admin** (`puedeGestionarVideo` en `ownership.middleware.ts`) | Suscribirse a la room privada de gestión del video | `{ "videoId": "..." }` → ack `{ "ok": true, "room": "video:manage:<id>" }` o `{ "ok": false, "code": "INVALID_ID" \| "NOT_FOUND" \| "FORBIDDEN" }` |
@@ -829,6 +874,8 @@ Con el servidor corriendo (`npm run dev` o `npm start`) y los datos cargados (`n
 │   │   ├── reaction.service.ts      # "Me gusta" a videos y su contador
 │   │   ├── video.service.ts         # Publicación, visibilidad y borrado de videos con todo lo que depende de ellos
 │   │   ├── video-file.service.ts    # Subir, reemplazar, entregar y eliminar los archivos de un video
+│   │   ├── video-transcription.service.ts # Caso de uso de transcripción de videos (usa storage + groq.client)
+│   │   ├── groq.client.ts           # Único cliente HTTP hacia el servicio de terceros (Groq Whisper)
 │   │   ├── storage.service.ts       # Único acceso al almacenamiento: Cloudflare R2 (S3) o carpeta local
 │   │   ├── user.service.ts          # Cambio de rol y borrado de usuarios (reutiliza el de videos)
 │   │   ├── mail.service.ts          # Envío de correos (Nodemailer) y sus plantillas

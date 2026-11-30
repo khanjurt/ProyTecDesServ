@@ -3,6 +3,7 @@ import { VideoModel } from "../models/Video.model";
 import { CategoryModel } from "../models/Category.model";
 import * as videoService from "../services/video.service";
 import * as videoFileService from "../services/video-file.service";
+import * as videoTranscriptionService from "../services/video-transcription.service";
 import type { TipoArchivo } from "../config/files";
 import { AppError } from "../middleware/error.middleware";
 
@@ -95,6 +96,28 @@ export const getVideoFile = async (req: Request, res: Response) => {
 export const deleteVideoFile = async (req: Request, res: Response) => {
   await videoFileService.eliminarArchivoDeVideo(String(req.params.id), req.params.tipo as TipoArchivo);
   res.status(200).json({ message: "Archivo eliminado correctamente" });
+};
+
+// POST /api/videos/:id/transcription
+// Transcribe el audio del archivo del video con Groq Whisper, guarda el resultado y responde 200.
+export const transcribeVideo = async (req: Request, res: Response) => {
+  const resultado = await videoTranscriptionService.generarTranscripcion(String(req.params.id), {
+    language: req.body?.language,
+  });
+  res.status(200).json(resultado);
+};
+
+// GET /api/videos/:id/transcription
+// Consulta la transcripción guardada respetando la visibilidad del video.
+export const getVideoTranscription = async (req: Request, res: Response) => {
+  const video = await videoService.buscarVideoVisible(String(req.params.id), req.user);
+  res.status(200).json(videoTranscriptionService.obtenerTranscripcion(video));
+};
+
+// DELETE /api/videos/:id/transcription
+export const deleteVideoTranscription = async (req: Request, res: Response) => {
+  await videoTranscriptionService.eliminarTranscripcion(String(req.params.id));
+  res.status(200).json({ message: "Transcripción eliminada correctamente" });
 };
 
 async function updateVideoData(id: string, input: Record<string, any>) {

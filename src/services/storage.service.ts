@@ -73,8 +73,8 @@ export async function guardarArchivo(key: string, contenido: Buffer, contentType
 }
 
 
- // URL para ver o descargar el archivo
- // En la nube es una URL firmada que vence en unos minutos
+// URL para ver o descargar el archivo
+// En la nube es una URL firmada que vence en unos minutos
 export async function obtenerUrl(key: string): Promise<string> {
   if (usaAlmacenamientoLocal()) {
     return `/uploads/${key}`;
@@ -85,6 +85,23 @@ export async function obtenerUrl(key: string): Promise<string> {
     return await getSignedUrl(clienteS3(), comando, { expiresIn: minutosUrl * 60 });
   } catch (err) {
     throw errorDeAlmacenamiento(err, "obtenerUrl", key);
+  }
+}
+
+// Lee el contenido binario de un archivo desde el almacenamiento configurado (R2 o carpeta local)
+export async function leerArchivo(key: string): Promise<Buffer> {
+  try {
+    if (usaAlmacenamientoLocal()) {
+      return await fs.readFile(path.join(CARPETA_LOCAL, key));
+    }
+    const resp = await clienteS3().send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
+    if (!resp.Body) {
+      throw new Error("El objeto en el almacenamiento no devolvió contenido");
+    }
+    const bytes = await resp.Body.transformToByteArray();
+    return Buffer.from(bytes);
+  } catch (err) {
+    throw errorDeAlmacenamiento(err, "leer", key);
   }
 }
 
