@@ -14,19 +14,28 @@
   "author": "Germán González Partida",
   "type": "commonjs",
   "main": "index.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "build": "rimraf dist && tsc",
-    "start": "npm run build && node dist/server.js",
+    "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "test:coverage": "jest --coverage",
+    "verify": "npm run typecheck && npm test && npm run build",
     "seed": "tsx src/seed/seed.ts",
-    "socket:demo": "tsx src/scripts/socket-demo.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "socket:demo": "tsx src/scripts/socket-demo.ts"
   },
   "devDependencies": {
+    "@swc/core": "^1.16.30",
+    "@swc/jest": "^0.2.39",
     "@types/bcrypt": "^6.0.0",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.5",
@@ -35,6 +44,7 @@
     "@types/passport-google-oauth20": "^2.0.17",
     "@types/swagger-jsdoc": "^6.0.4",
     "@types/swagger-ui-express": "^4.1.8",
+    "jest": "^30.5.2",
     "nodemon": "^3.1.14",
     "pino-pretty": "^13.2.0",
     "rimraf": "^6.1.3",

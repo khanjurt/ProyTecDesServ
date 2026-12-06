@@ -1,0 +1,36 @@
+# Integración continua de VideoHub
+# - verificar: en cada push y pull request hacia main o develop (tipos, pruebas y compilación)
+# El job de despliegue (Deploy Hook de Render) se agrega junto con la configuración de Render.
+name: CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  verificar:
+    name: Verificar (tipos, pruebas y build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js (versión de .nvmrc) con caché de npm
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Verificar tipos
+        run: npm run typecheck
+
+      - name: Pruebas
+        run: npm test
+
+      - name: Compilar
+        run: npm run build

@@ -18,8 +18,15 @@ dotenv.config({ quiet: true });
 
 // npm run seed
 
-const PASSWORD_ADMIN = "Admin123!";
-const PASSWORD_USUARIOS = "Usuario123!";
+// Contraseñas de los usuarios de prueba. En desarrollo se usan las de siempre; en producción deben venir de
+// SEED_ADMIN_PASSWORD y SEED_USER_PASSWORD (propias de producción) y el seed no corre sin ellas.
+const EN_PRODUCCION = process.env.NODE_ENV === "production";
+if (EN_PRODUCCION && (!process.env.SEED_ADMIN_PASSWORD || !process.env.SEED_USER_PASSWORD)) {
+  console.error("En producción define SEED_ADMIN_PASSWORD y SEED_USER_PASSWORD (contraseñas propias de producción).");
+  process.exit(1);
+}
+const PASSWORD_ADMIN = process.env.SEED_ADMIN_PASSWORD || "Admin123!";
+const PASSWORD_USUARIOS = process.env.SEED_USER_PASSWORD || "Usuario123!";
 
 // Videos de prueba de acceso público
 const CLIPS = [
@@ -292,8 +299,11 @@ async function seed(): Promise<void> {
   console.log(`  Me gusta en comentarios: ${await CommentLikeModel.countDocuments()}`);
   console.log(`  Notificaciones: ${await NotificationModel.countDocuments()}`);
   console.log("\nCuentas de prueba:");
-  console.log(`  admin@videohub.com  /  ${PASSWORD_ADMIN}   (rol admin)`);
-  console.log(`  maria@videohub.com  /  ${PASSWORD_USUARIOS}  (rol user; también carlos, ana, luis y sofia @videohub.com)`);
+  // En produccion no se imprimen las contraseñas (son las de SEED_ADMIN_PASSWORD y SEED_USER_PASSWORD)
+  const verAdmin = EN_PRODUCCION ? "(SEED_ADMIN_PASSWORD)" : PASSWORD_ADMIN;
+  const verUsuario = EN_PRODUCCION ? "(SEED_USER_PASSWORD)" : PASSWORD_USUARIOS;
+  console.log(`  admin@videohub.com  /  ${verAdmin}   (rol admin)`);
+  console.log(`  maria@videohub.com  /  ${verUsuario}  (rol user; también carlos, ana, luis y sofia @videohub.com)`);
 }
 
 seed()
