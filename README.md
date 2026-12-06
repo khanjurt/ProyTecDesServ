@@ -139,7 +139,76 @@ npm run build && npm start
 - API: <http://localhost:3000/api>
 - Documentación interactiva del API (Swagger): <http://localhost:3000/docs>
 
-Si no puede conectarse a MongoDB, el servidor muestra un mensaje claro y termina el proceso.
+Si no puede conectarse a MongoDB, el servidor muestra un mensaje claro y termina el proceso. `npm start` solo arranca la versión compilada (`node dist/server.js`), por eso antes va `npm run build`.
+
+### 6. Pruebas y verificación
+
+```bash
+npm test              # pruebas con Jest (no necesitan base de datos ni internet)
+npm run test:coverage # las mismas, con el reporte de cobertura
+npm run verify        # lo mismo que corre el pipeline: tipos, pruebas y compilación
+```
+
+Las pruebas están en [`tests/`](./tests/) y cubren la validación de archivos por contenido (magic bytes), los validadores de Zod, quién puede ver un video privado, el filtro de los listados, la traducción de errores (multer, 413/400/422/500) y la validación de la configuración al iniciar.
+
+## Producción y despliegue
+
+### Qué cambia con `NODE_ENV=production`
+
+| Aspecto | Desarrollo | Producción |
+|---|---|---|
+| Logs | Legibles con `pino-pretty`, nivel `debug` | JSON en una línea, nivel `info` |
+| Errores | Formato `{ error: { message, code?, details? } }`, nunca con el stack | Igual: el stack solo queda en el log |
+| Cookie de sesión | `httpOnly`, `sameSite=lax` | Además `secure` (solo por HTTPS) |
+| Configuración | Basta `MONGODB_URI` y `JWT_SECRET` | También las de R2, SendGrid, Groq, Google, `APP_URL` y `CORS_ORIGINS`; `JWT_SECRET` de 32 caracteres o más; `STORAGE_DRIVER=local` no se permite |
+
+**La configuración se valida al iniciar** ([`src/config/env.ts`](./src/config/env.ts)): si falta una variable obligatoria, el API no arranca y el log dice cuál falta, sin mostrar su valor.
+
+### Health checks
+
+| Ruta | Responde |
+|---|---|
+| `GET /health/live` | `200 { "status": "ok" }` si el proceso está vivo |
+| `GET /health/ready` | `200` si además MongoDB responde; `503 { "database": "down" }` si no |
+
+La plataforma de despliegue usa `/health/ready` como *Health Check Path*.
+
+### Variables de entorno: desarrollo y producción
+
+Todas están en [`.env.example`](./.env.example). En producción viven **solo** en las variables de entorno de la plataforma y **todos los secretos son nuevos**, distintos de los de desarrollo.
+
+| Variable | Desarrollo (`.env` local) | Producción |
+|---|---|---|
+| `NODE_ENV` | `development` | `production` |
+| `PORT` | `3000` | La asigna la plataforma |
+| `MONGODB_URI` | MongoDB de Docker | MongoDB Atlas con un usuario solo de lectura y escritura sobre `videohub` |
+| `APP_URL` | `http://localhost:3000` | La URL pública con HTTPS |
+| `CORS_ORIGINS` | `http://localhost:3000` | La URL de producción y los orígenes del cliente |
+| `TRUST_PROXY` | `0` | `1` (detrás del proxy HTTPS de la plataforma) |
+| `JWT_SECRET` | El de desarrollo | Uno nuevo, de 32 caracteres o más |
+| `GOOGLE_*` | Credenciales y callback locales | `GOOGLE_CALLBACK_URL=<URL pública>/api/auth/google/callback` (registrada en Google Cloud Console) |
+| `SMTP_*`, `EMAIL_FROM` | Vacías (Ethereal) o Mailtrap | SendGrid: `smtp.sendgrid.net`, puerto `2525`, usuario `apikey`, la API key y el remitente verificado |
+| `S3_*` | Bucket de desarrollo | Bucket de producción con su propio token de R2 |
+| `GROQ_API_KEY` | Llave de desarrollo | Llave nueva de producción |
+| `SEED_ADMIN_PASSWORD`, `SEED_USER_PASSWORD` | Vacías (`Admin123!`, `Usuario123!`) | Contraseñas propias de producción (solo al correr el seed) |
+
+> **Correo en Render:** el plan gratuito bloquea los puertos SMTP 25, 465 y 587. SendGrid acepta el puerto **2525**, por eso producción usa `SMTP_PORT=2525` sin cambios en el código.
+
+### Seed contra la base de producción
+
+Desde una terminal local, con las variables de producción solo en esa terminal (no en el `.env`):
+
+```powershell
+$env:NODE_ENV="production"; $env:MONGODB_URI="mongodb+srv://..."; $env:SEED_ADMIN_PASSWORD="..."; $env:SEED_USER_PASSWORD="..."
+# más las variables S3_* del bucket de producción, porque el seed sube los archivos de ejemplo
+npm run seed
+```
+
+En producción el seed exige `SEED_ADMIN_PASSWORD` y `SEED_USER_PASSWORD` y no imprime las contraseñas.
+
+### Pipeline de CI (GitHub Actions)
+
+El workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) corre en cada **push** y **pull request** hacia `main` y `develop` con el job **Verificar**: `npm ci` (con caché de npm), `npm run typecheck`, `npm test` y `npm run build`. El YAML no tiene ningún secreto. En local se corre lo mismo con `npm run verify`.
 
 ## Autenticación y sesión
 
@@ -608,9 +677,13 @@ ruta (src/routes) → validación (Zod) → permisos (requireAuth, allowRoles, p
 Archivo: [`docs/api.postman_collection.json`](./docs/api.postman_collection.json) (Postman).
 
 1. Importa el archivo en Postman.
-2. La URL base está en la variable de colección **`baseUrl`** (`http://localhost:3000/api`); si cambia el puerto, solo se edita ahí.
+2. Importa también los **entornos** de [`docs/postman-entornos/`](./docs/postman-entornos/) y elige uno arriba a la derecha:
+   - **VideoHub · local**: `baseUrl=http://localhost:3000/api` y las contraseñas de desarrollo.
+   - **VideoHub · producción**: `baseUrl` con la URL pública y las contraseñas de los usuarios de prueba de producción (`adminPassword` y `userPassword`, ver la cabecera de este README).
+
+   Sin entorno, la colección usa sus propias variables, que son las de desarrollo.
 3. **Configura la carpeta de los archivos de prueba**: en Postman, **Settings → General → Working directory → Choose** y elige la carpeta `docs/` del repositorio (la que contiene `archivos-prueba/`). Si aparece *Allow reading files outside working directory*, actívala. Sin este paso Postman manda las subidas de la carpeta **15 - Archivos** sin el archivo y todas responden `400 FILE_REQUIRED`.
-4. Ejecuta `npm run seed` antes (las peticiones usan los datos de prueba) y corre la colección **completa y en orden** con *Run collection*.
+4. Ejecuta `npm run seed` antes, contra la base del entorno elegido (las peticiones usan los datos de prueba), y corre la colección **completa y en orden** con *Run collection*. Con Newman: `newman run docs/api.postman_collection.json -e docs/postman-entornos/VideoHub-produccion.postman_environment.json --working-dir docs`.
 
 Cómo maneja la sesión:
 
