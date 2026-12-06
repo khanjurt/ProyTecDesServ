@@ -14,13 +14,19 @@
   "author": "Germán González Partida",
   "type": "commonjs",
   "main": "index.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "build": "rimraf dist && tsc",
-    "start": "npm run build && node dist/server.js",
+    "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "test:coverage": "jest --coverage",
+    "verify": "npm run typecheck && npm test && npm run build",
     "seed": "tsx src/seed/seed.ts",
-    "socket:demo": "tsx src/scripts/socket-demo.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "socket:demo": "tsx src/scripts/socket-demo.ts"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

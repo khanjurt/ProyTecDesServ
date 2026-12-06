@@ -4,9 +4,10 @@ import mongoose from "mongoose";
 import { logger } from "./config/logger.js";
 import { initSocketServer } from "./config/socket.js";
 import app from "./app.js";
+import { erroresDeConfiguracion } from "./config/env.js";
 
 const port = process.env.PORT || 3000;
-const mongoUri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/videohub";
+const mongoUri = process.env.MONGODB_URI as string; // validada abajo con erroresDeConfiguracion()
 
 // Errores que escaparon a todos los manejadores, estos se registran como fatal y el proceso termina
 process.on("unhandledRejection", (reason) => {
@@ -18,19 +19,16 @@ process.on("uncaughtException", (err) => {
   process.exit(1);
 });
 
-// Validación de variables críticas: Si falta JWT_SECRET el servidor no arranca
-if (!process.env.JWT_SECRET) {
-  logger.fatal(
-    "La variable de entorno JWT_SECRET no está definida. Copia .env.example a .env y define un secreto seguro para JWT."
-  );
+// Configuracion validada al iniciar: si falta una variable obligatoria el servidor no arranca
+// El log dice cual falta, pero nunca da su valor
+const errores = erroresDeConfiguracion();
+if (errores.length > 0) {
+  logger.fatal({ errores }, "Configuracion incompleta: revisa las variables de entorno (ver .env.example y README)");
   process.exit(1);
 }
 
 async function start() {
   try {
-    if (!mongoUri) {
-      throw new Error("La variable de entorno MONGODB_URI no está definida (copia .env.example a .env)");
-    }
     await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
 
     await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
@@ -50,7 +48,7 @@ async function start() {
   server.listen(port, () => {
     logger.info(
       { port: Number(port), env: process.env.NODE_ENV || "development", logLevel: logger.level },
-      `VideoHub disponible en http://localhost:${port} (API en /api, Socket.IO activo)`
+      `VideoHub escuchando en el puerto ${port} (API en /api, Socket.IO activo)`
     );
   });
 }

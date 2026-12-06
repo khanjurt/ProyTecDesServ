@@ -6,6 +6,7 @@ import { corsOptions } from "./config/cors.js";
 import cookieParser from "cookie-parser";
 import passport from "passport";
 import { engine } from "express-handlebars";
+import healthRoutes from "./routes/health.routes.js";
 import apiRoutes from "./routes/index.js";
 import viewRoutes from "./routes/views.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
@@ -52,6 +53,13 @@ app.set("view engine", "handlebars");
 // Tamaños maximos de archivo para los textos de ayuda de los formularios (vienen de src/config/files.ts)
 app.locals.limites = { video: REGLAS_ARCHIVO.video.maxMb, thumbnail: REGLAS_ARCHIVO.thumbnail.maxMb };
 app.set("views", path.join(rootDir, "views"));
+
+// Detras del proxy de Render (HTTPS) Express debe confiar en el primer proxy para saber que la petición fue
+// HTTPS  y cuál es la IP real. TRUST_PROXY=1 para producción; en local no hace falta.
+app.set("trust proxy", Number(process.env.TRUST_PROXY) || 0);
+
+// Health checks antes que todo lo demas, responde rapido y no dependen de la sesion
+app.use("/health", healthRoutes);
 
 // Primero va el log de peticiones, se le asigna el id (X-Request-Id) y registra una linea al terminar cada peticion
 app.use(httpLogger);
