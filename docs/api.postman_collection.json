@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "VideoHub API",
-    "description": "Colección de la API de VideoHub (Entregas 2 y 3). Ejecutar completa y en orden después de `npm run seed`.\n\nEl login del admin guarda el JWT en {{token}} con un script y la colección lo envía como Bearer en todas las peticiones. La carpeta Users inicia sesión con el usuario recién creado ({{newUserToken}}) para editar su propio perfil. La carpeta Seguridad usa a María ({{userToken}}) para los casos de 401, 403 y propiedad.\n\nEntrega 3: la carpeta 09 cubre la verificación de correo, la 10 la recuperación de contraseña y la 11 el correo de comentario nuevo. Las subcarpetas *Con el token del correo* necesitan copiar el token desde el correo a `verifyToken` o `resetToken` (ver la descripción de cada carpeta); sin ese valor se omiten.\n\nFrontend, fase 2: la carpeta 12 cubre respuestas y me gusta en comentarios, y la 13 las notificaciones.\n\nFrontend, fase 5: la carpeta 14 cubre el cambio de contraseña con la contraseña actual.",
+    "description": "Colección de la API de VideoHub (Entregas 2 y 3). Ejecutar completa y en orden después de `npm run seed`.\n\nEl login del admin guarda el JWT en {{token}} con un script y la colección lo envía como Bearer en todas las peticiones. La carpeta Users inicia sesión con el usuario recién creado ({{newUserToken}}) para editar su propio perfil. La carpeta Seguridad usa a María ({{userToken}}) para los casos de 401, 403 y propiedad.\n\nEntrega 3: la carpeta 09 cubre la verificación de correo, la 10 la recuperación de contraseña y la 11 el correo de comentario nuevo. Las subcarpetas *Con el token del correo* necesitan copiar el token desde el correo a `verifyToken` o `resetToken` (ver la descripción de cada carpeta); sin ese valor se omiten.\n\nFrontend, fase 2: la carpeta 12 cubre respuestas y me gusta en comentarios, y la 13 las notificaciones.\n\nFrontend, fase 5: la carpeta 14 cubre el cambio de contraseña con la contraseña actual.\n\nEntrega final: las contraseñas de los usuarios de prueba están en las variables `adminPassword` y `userPassword` (valores de desarrollo por defecto). Para correr contra producción importa el entorno `docs/postman-entornos/VideoHub-produccion.postman_environment.json`, que cambia `baseUrl` y las contraseñas (ver README). Corre `npm run seed` contra la base correspondiente antes de ejecutar la colección completa.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -35,7 +35,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@videohub.com\",\n  \"password\": \"Admin123!\"\n}",
+              "raw": "{\n  \"email\": \"admin@videohub.com\",\n  \"password\": \"{{adminPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3315,7 +3315,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"maria@videohub.com\",\n  \"password\": \"Usuario123!\"\n}",
+              "raw": "{\n  \"email\": \"maria@videohub.com\",\n  \"password\": \"{{userPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4181,7 +4181,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"sin_verificar@videohub.com\",\n  \"password\": \"Usuario123!\"\n}",
+              "raw": "{\n  \"email\": \"sin_verificar@videohub.com\",\n  \"password\": \"{{userPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5068,7 +5068,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"carlos@videohub.com\",\n  \"password\": \"Usuario123!\"\n}",
+                  "raw": "{\n  \"email\": \"carlos@videohub.com\",\n  \"password\": \"{{userPassword}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -6149,7 +6149,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"luis@videohub.com\",\n  \"password\": \"Usuario123!\"\n}",
+              "raw": "{\n  \"email\": \"luis@videohub.com\",\n  \"password\": \"{{userPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6746,7 +6746,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"Usuario123!\",\n  \"newPassword\": \"ClaveTemporal456!\"\n}",
+              "raw": "{\n  \"currentPassword\": \"{{userPassword}}\",\n  \"newPassword\": \"ClaveTemporal456!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6901,7 +6901,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"Usuario123!\",\n  \"newPassword\": \"corta\"\n}",
+              "raw": "{\n  \"currentPassword\": \"{{userPassword}}\",\n  \"newPassword\": \"corta\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6953,7 +6953,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"Usuario123!\",\n  \"newPassword\": \"ClaveTemporal456!\",\n  \"role\": \"admin\"\n}",
+              "raw": "{\n  \"currentPassword\": \"{{userPassword}}\",\n  \"newPassword\": \"ClaveTemporal456!\",\n  \"role\": \"admin\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7006,7 +7006,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"Usuario123!\",\n  \"newPassword\": \"ClaveTemporal456!\"\n}",
+              "raw": "{\n  \"currentPassword\": \"{{userPassword}}\",\n  \"newPassword\": \"ClaveTemporal456!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7058,7 +7058,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"maria@videohub.com\",\n  \"password\": \"Usuario123!\"\n}",
+              "raw": "{\n  \"email\": \"maria@videohub.com\",\n  \"password\": \"{{userPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7155,7 +7155,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"ClaveTemporal456!\",\n  \"newPassword\": \"Usuario123!\"\n}",
+              "raw": "{\n  \"currentPassword\": \"ClaveTemporal456!\",\n  \"newPassword\": \"{{userPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7227,7 +7227,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"maria@videohub.com\",\n  \"password\": \"Usuario123!\"\n}",
+              "raw": "{\n  \"email\": \"maria@videohub.com\",\n  \"password\": \"{{userPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7273,7 +7273,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"luis@videohub.com\",\n  \"password\": \"Usuario123!\"\n}",
+              "raw": "{\n  \"email\": \"luis@videohub.com\",\n  \"password\": \"{{userPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -8998,6 +8998,14 @@
     {
       "key": "baseUrl",
       "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "adminPassword",
+      "value": "Admin123!"
+    },
+    {
+      "key": "userPassword",
+      "value": "Usuario123!"
     },
     {
       "key": "nonexistentId",
