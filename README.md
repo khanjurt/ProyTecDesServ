@@ -2,7 +2,61 @@
 
 Plataforma web para publicar, explorar y reproducir contenido audiovisual, inspirada en servicios como YouTube, Vimeo y Dailymotion. Proyecto de **Tecnologías de Desarrollo en el Servidor (ESI3944N)** – ITESO, otoño 2026.
 
-Documento del proyecto (versión 2): [`documentacion.docx`](./documentacion.docx)
+## Información de producción (Entrega Final)
+
+| Recurso | URL |
+|---|---|
+| **Aplicación web (vistas Handlebars)** | https://videohub-yot0.onrender.com |
+| **API REST** | https://videohub-yot0.onrender.com/api |
+| **Documentación Swagger (`/docs`)** | https://videohub-yot0.onrender.com/docs |
+| **Especificación OpenAPI JSON** | https://videohub-yot0.onrender.com/docs/openapi.json |
+| **Health check (liveness)** | https://videohub-yot0.onrender.com/health/live |
+| **Health check (readiness + BD)** | https://videohub-yot0.onrender.com/health/ready |
+
+> **Nota sobre *cold start* (Render plan gratuito):** si el servicio lleva unos minutos sin peticiones, la primera solicitud tarda alrededor de 50–60 segundos mientras despierta. Abre `/health/ready` antes de iniciar pruebas o demostraciones.
+
+### Usuarios de prueba en producción
+
+> **Pendiente antes de etiquetar `entrega-final`:** confirmar y reemplazar los marcadores de contraseña con las contraseñas propias de producción configuradas en el seed de Atlas (distintas de las de desarrollo `Admin123!` / `Usuario123!`).
+
+| Rol | Correo | Contraseña (producción) | Estado |
+|---|---|---|---|
+| `admin` | `admin@videohub.com` | `<SEED_ADMIN_PASSWORD_PROD>` | Verificado |
+| `user` | `maria@videohub.com` | `<SEED_USER_PASSWORD_PROD>` | Verificado |
+| `user` | `carlos@videohub.com` | `<SEED_USER_PASSWORD_PROD>` | Verificado |
+| `user` | `luis@videohub.com` | `<SEED_USER_PASSWORD_PROD>` | Verificado |
+| `user` | `sin_verificar@videohub.com` | `<SEED_USER_PASSWORD_PROD>` | Sin verificar (para pruebas `403 EMAIL_NOT_VERIFIED`) |
+
+### Integrantes del equipo
+
+- **Germán González Partida**
+- **José Ignacio Dávila Sandoval**
+- **Andrés Huerta Vásquez**
+
+### Arquitectura de producción
+
+```mermaid
+flowchart LR
+  Cliente["Navegador / Cliente Web / Postman\n(HTTPS + WSS)"] --> Render["Render Web Service\nNode 22 · Express 5 · Handlebars · Socket.IO\nhttps://videohub-yot0.onrender.com"]
+  Render --> Atlas["MongoDB Atlas (M0)\nBase: videohub · Usuario readWrite"]
+  Render --> R2["Cloudflare R2\nBucket privado: videohub-prod\nURLs firmadas temporales"]
+  Render --> SendGrid["SendGrid (SMTP puerto 2525)\nCorreos transaccionales"]
+  Render --> Groq["Groq API (Whisper)\nTranscripción de audio"]
+  Render --> Google["Google OAuth 2.0\nCallback HTTPS en producción"]
+  GH["GitHub Actions (CI/CD)\nverificar -> desplegar en main"] -->|Deploy Hook secret| Render
+```
+
+| Componente | Servicio en producción | Notas |
+|---|---|---|
+| **API, vistas y tiempo real** | Render (Web Service) | HTTPS automático, WebSockets (`wss://`), `TRUST_PROXY=1`, logs en JSON |
+| **Base de datos** | MongoDB Atlas (M0) | Base separada de desarrollo con usuario exclusivo `readWrite` sobre `videohub` |
+| **Almacenamiento de archivos** | Cloudflare R2 | Bucket privado `videohub-prod` con token exclusivo `Object Read & Write` |
+| **Correo electrónico** | SendGrid (SMTP) | Puerto `2525` (Render gratuito bloquea 25, 465 y 587), enlaces apuntando a Render |
+| **Servicio de terceros** | Groq Whisper | Modelo `whisper-large-v3-turbo` con llave dedicada de producción y timeout configurable |
+| **Login externo** | Google OAuth 2.0 | URI de callback `https://videohub-yot0.onrender.com/api/auth/google/callback` |
+| **CI/CD** | GitHub Actions | Verifica en cada PR/push y dispara despliegue en Render solo en `push` a `main` |
+
+Documento del proyecto: [`documentacion.docx`](./documentacion.docx) *(versión final PDF pendiente de subir junto con el cierre de `entrega-final`)*.
 
 ## Descripción del proyecto
 
@@ -44,11 +98,11 @@ El proyecto es un **monorepo**: en un mismo repositorio viven la **API REST** (`
 | **Socket.IO** (`socket.io` + `socket.io-client`) | Comunicación bidireccional en tiempo real autenticada por JWT/cookie con rooms y notificaciones. |
 | **Groq API (Whisper)** | Servicio de terceros para transcripción automática del audio de videos subidos (`whisper-large-v3-turbo`). |
 
-`jsonwebtoken` se usa para la autenticación de la entrega 2. `multer` queda reservado para la subida de archivos.
+| **Jest + @swc/jest** | Pruebas unitarias rápidas de configuración, validadores, permisos, tipos de archivo y errores. |
 
 ## Requisitos
 
-- Node.js **22.23.3 o superior**
+- Node.js **22.x** (ver `.nvmrc` y `engines` en `package.json`)
 - Git
 - Docker (con Docker Desktop abierto, si usas Windows o Mac)
 
@@ -59,10 +113,10 @@ El proyecto es un **monorepo**: en un mismo repositorio viven la **API REST** (`
 ```bash
 git clone https://github.com/khanjurt/ProyTecDesServ.git
 cd ProyTecDesServ
-git checkout entrega-2
+git checkout entrega-final
 ```
 
-`entrega-2` es la etiqueta del commit de `main` que corresponde a esta entrega.
+`entrega-final` es la etiqueta del commit de `main` que corresponde a la versión desplegada en producción.
 
 ### 2. Instalar dependencias y crear el `.env`
 
@@ -208,9 +262,46 @@ npm run seed
 
 En producción el seed exige `SEED_ADMIN_PASSWORD` y `SEED_USER_PASSWORD` y no imprime las contraseñas.
 
-### Pipeline de CI (GitHub Actions)
+### Configuración en Render
 
-El workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) corre en cada **push** y **pull request** hacia `main` y `develop` con el job **Verificar**: `npm ci` (con caché de npm), `npm run typecheck`, `npm test` y `npm run build`. El YAML no tiene ningún secreto. En local se corre lo mismo con `npm run verify`.
+| Parámetro | Valor |
+|---|---|
+| **Tipo de servicio** | Web Service (Node.js 22 vía `.nvmrc` y `engines`) |
+| **Rama** | `main` |
+| **Build Command** | `npm ci --include=dev && npm run build` |
+| **Start Command** | `npm start` (`node dist/server.js`) |
+| **Health Check Path** | `/health/ready` |
+| **Auto-Deploy** | Desactivado (`Off`) — solo despliega GitHub Actions al pasar `verificar` |
+
+> `npm ci --include=dev` asegura que `typescript` y `rimraf` estén disponibles al compilar aunque `NODE_ENV=production` esté definido en las variables de entorno de Render.
+
+### Pipeline de CI/CD (GitHub Actions)
+
+El workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) corre en cada **push** y **pull request** hacia `main` y `develop`:
+
+1. **Job `verificar`:** instala Node 22 desde `.nvmrc` con caché de npm, ejecuta `npm ci`, `npm run typecheck`, `npm test` (5 suites / 32 pruebas) y `npm run build`.
+2. **Job `desplegar`:** depende de `verificar` (`needs: verificar`) y solo se ejecuta en `push` a `main`. Invoca el Deploy Hook de Render guardado como GitHub Secret (`RENDER_DEPLOY_HOOK_URL`). Ningún secreto aparece en el archivo YAML ni en los logs.
+
+La rama `main` se protege para recibir cambios únicamente por Pull Request con el job `verificar` en verde. En local se ejecutan exactamente los mismos pasos de verificación con:
+
+```bash
+npm run verify
+```
+
+## Configuración para el cliente
+
+Guía para conectar cualquier cliente web (por ejemplo un SPA en otro dominio) o cliente de tiempo real contra VideoHub en producción:
+
+- **URL base del API REST:** `https://videohub-yot0.onrender.com/api`
+- **URL de tiempo real (Socket.IO sobre `wss://`):** `https://videohub-yot0.onrender.com` (handshake WebSocket en `wss://videohub-yot0.onrender.com/socket.io/`).
+- **Orígenes permitidos en CORS:** leídos de la variable `CORS_ORIGINS` (lista separada por comas, nunca `*`), configurados en [`src/config/cors.ts`](./src/config/cors.ts) con `credentials: true` y `exposedHeaders: ["X-Request-Id"]`. La misma lista aplica tanto a Express como a Socket.IO.
+- **Cómo enviar la autenticación:**
+  - **Cliente en otro dominio (recomendado):** enviar el JWT obtenido de `POST /api/auth/login` en el encabezado `Authorization: Bearer <token>`. En Socket.IO enviarlo en `auth: { token }` al conectar (`io("https://videohub-yot0.onrender.com", { auth: { token } })`). Al usar `Authorization: Bearer`, las cookies cross-domain con `SameSite=None` no aplican.
+  - **Vistas integradas (mismo dominio):** al iniciar sesión se emite además la cookie `httpOnly` llamada `token` con `Secure` y `SameSite=Lax` en producción (`NODE_ENV=production` y `TRUST_PROXY=1`).
+- **Archivos públicos y privados:** las miniaturas y videos residen en el bucket privado `videohub-prod` de Cloudflare R2 y se entregan mediante `GET /api/videos/:id/files/:tipo`, que redirige (`302`) a una URL firmada temporal (`SIGNED_URL_MINUTES`). Los archivos de videos públicos se cargan sin sesión desde cualquier cliente; los privados validan el token y permisos (`401`/`404`) antes de firmar la URL.
+- **Cómo agregar un dominio nuevo:**
+  1. En Render → servicio **VideoHub** → **Environment**, editar `CORS_ORIGINS` agregando el nuevo origen exacto separado por coma y **sin barra final** (por ejemplo: `https://videohub-yot0.onrender.com,https://mi-frontend.vercel.app`).
+  2. Guardar cambios y reiniciar/redesplegar el servicio.
 
 ## Autenticación y sesión
 
@@ -1003,3 +1094,9 @@ El borrado es **físico**, y las dependencias se eliminan desde el código (sin 
 | **Categoría** | Si tiene videos responde **`409`**. Si no tiene, se borra. |
 | **Comentario** | Se borra con sus "me gusta" y notificaciones. Si es principal, también sus respuestas (`deletedReplies` dice cuántas). |
 | **Reacción** | Se borra y se descuenta `likesCount` del video. |
+
+## Problemas conocidos
+
+- **Cold start en Render (plan gratuito):** tras unos minutos sin tráfico, Render suspende la instancia y la primera petición tarda ~50–60 segundos. Abrir `/health/ready` unos minutos antes de cualquier demo despierta el servidor.
+- **Revocación de JWT al cerrar sesión:** `POST /api/auth/logout` borra la cookie de sesión en el navegador, pero un token Bearer copiado manualmente sigue siendo válido hasta cumplir `JWT_EXPIRES_IN` (por defecto `2h`), ya que no se mantiene una lista de revocación en servidor.
+- **Cuotas de servicios gratuitos:** SendGrid, Groq Whisper y MongoDB Atlas M0 operan en planes gratuitos sujetos a límites diarios/por minuto de peticiones.
