@@ -34,7 +34,7 @@ Marca cada casilla al comprobarla. "Aviso" es el mensaje temporal de la esquina 
 
 - [ ] Buscar por título, filtrar por categoría y cambiar el orden con el botón **Filtrar**.
 - [ ] Ordenar por **Más vistos**, **Menos vistos** y **Más antiguos**: el orden cambia y el texto dice "Mostrando 1–N de M videos".
-- [ ] Con más de 12 videos (crea algunos con el API o Postman): aparecen las páginas; al pasar a la página 2 se conservan búsqueda, categoría y orden.
+- [ ] Con el seed hay 19 videos públicos (más de 12): aparecen las páginas; al pasar a la página 2 se conservan búsqueda, categoría y orden.
 - [ ] `/videos?page=abc&sort=xyz`: se ve la página 1 normal, sin error.
 - [ ] Búsqueda sin resultados: mensaje "No se encontraron videos" y enlace para ver todos.
 - [ ] El nombre del autor en cada tarjeta lleva a su perfil público.

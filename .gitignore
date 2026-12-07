@@ -6,3 +6,4 @@ docs/.postman
 docs/postman
 # Archivos subidos en modo local (STORAGE_DRIVER=local)
 uploads/
+.env.production
