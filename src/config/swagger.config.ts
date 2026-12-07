@@ -72,9 +72,9 @@ const definition: swaggerJSDoc.OAS3Definition = {
   openapi: "3.0.3",
   info: {
     title: "VideoHub API",
-    version: "4.0.0",
+    version: "5.0.0",
     description:
-      "Para probar rutas protegidas: ejecuta `POST /auth/login` (por ejemplo `admin@videohub.com` / `Admin123!`), " +
+      "Para probar rutas protegidas: ejecuta `POST /auth/login` con uno de los usuarios de prueba documentados en el README, " +
       "copia el `token` y pégalo en **Authorize** sin escribir `Bearer`. Los errores tienen la forma " +
       "`{ error: { message, code?, details?, requestId? } }`.",
   },

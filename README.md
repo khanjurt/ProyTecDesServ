@@ -9,6 +9,7 @@ Plataforma web para publicar, explorar y reproducir contenido audiovisual, inspi
 | Aplicación (vistas) | <https://videohub-yot0.onrender.com> |
 | API | <https://videohub-yot0.onrender.com/api> |
 | Documentación del API (Swagger) | <https://videohub-yot0.onrender.com/docs> |
+| Especificación OpenAPI (JSON) | <https://videohub-yot0.onrender.com/docs/openapi.json> |
 | Health check | <https://videohub-yot0.onrender.com/health/ready> (y `/health/live`) |
 | Tiempo real (Socket.IO) | `wss://videohub-yot0.onrender.com` |
 | Cliente web | No hay un cliente aparte: las vistas de Handlebars viven en el mismo servicio |
@@ -30,8 +31,8 @@ Los correos `@videohub.com` no tienen buzón real. Para probar los correos de ve
 ### Integrantes
 
 - Germán González Partida
-- José Ignacio Dávila
-- Andres Huerta Vasquez
+- José Ignacio Dávila Sandoval
+- Andrés Huerta Vásquez
 
 ### Arquitectura de producción
 
@@ -99,7 +100,10 @@ El proyecto es un **monorepo**: en un mismo repositorio viven la **API REST** (`
 | **Socket.IO** (`socket.io` + `socket.io-client`) | Comunicación bidireccional en tiempo real autenticada por JWT/cookie con rooms y notificaciones. |
 | **Groq API (Whisper)** | Servicio de terceros para transcripción automática del audio de videos subidos (`whisper-large-v3-turbo`). |
 
-`jsonwebtoken` se usa para la autenticación (Entrega 2), **Jest** con `@swc/jest` para las pruebas y **GitHub Actions** + **Render** para la integración y el despliegue continuos.
+| **Jest + @swc/jest** | Pruebas unitarias de configuración, validadores, permisos, tipos de archivo y errores. |
+| **GitHub Actions** + **Render** | Integración y despliegue continuos (CI/CD) y hosting de producción. |
+
+`jsonwebtoken` se usa para la autenticación (Entrega 2).
 
 ## Requisitos
 
@@ -351,6 +355,7 @@ Para un frontend en otro dominio que consuma el API:
 - **SendGrid de prueba:** la cuenta es de prueba (60 días, 100 correos al día). Como el remitente es un correo verificado y no un dominio propio, los correos pueden llegar a **spam**.
 - **Tamaño de los archivos:** multer guarda la subida en memoria antes de mandarla a R2, y la instancia gratuita tiene 512 MB de memoria. Por eso el límite es de 50 MB por video (`MAX_VIDEO_MB`).
 - **DNS de algunos proveedores de internet:** si al correr el seed sale `querySrv ECONNREFUSED`, el proveedor bloquea las consultas SRV de `mongodb+srv://`. Se resuelve con otro DNS (por ejemplo Cloudflare WARP) o con la cadena de conexión sin SRV de Atlas.
+- **Cuotas de los planes gratuitos:** SendGrid, Groq y MongoDB Atlas M0 tienen límites de peticiones por minuto o por día.
 - **Tokens no revocables:** al cerrar sesión se borra la cookie, pero un JWT copiado sigue siendo válido hasta que expira.
 
 ## Autenticación y sesión
@@ -1133,13 +1138,18 @@ Con María escuchando, inicia sesión como Luis en <https://videohub-yot0.onrend
 │       ├── notificaciones.js        # Listas de notificaciones del navbar y del perfil
 │       └── paginas/                 # detalle-video.js, perfil.js y admin.js
 ├── docs/
-│   ├── api.postman_collection.json  # Colección de Postman de la API (15 carpetas)
+│   ├── api.postman_collection.json  # Colección de Postman de la API (16 carpetas)
+│   ├── postman-entornos/            # Entornos de Postman: local y producción
+│   ├── presentacion.pdf             # Diapositivas de la presentación final
 │   ├── archivos-prueba/             # Archivos que usa la carpeta "15 - Archivos" de Postman
 │   ├── pruebas-manuales.md          # Lista de pruebas manuales por pantalla
 │   ├── postman/                     # Copia del workspace que genera la app de Postman al sincronizar (la colección vigente es el JSON)
 │   └── diagrama-er.png              # Diagrama entidad-relación
 ├── dist/                        # Código compilado (se genera con npm run build; no se versiona)
-├── documentacion.docx           # Documento del proyecto (versión 3)
+├── documentacion.docx           # Documento del proyecto (versión final)
+├── documentacion.pdf            # El mismo documento en PDF
+├── tests/                       # Pruebas con Jest (npm test)
+├── .github/workflows/ci.yml     # Pipeline de CI/CD (verificar y desplegar)
 ├── docker-compose.yml           # MongoDB local en Docker
 ├── .env.example                 # Plantilla de variables de entorno
 ├── package.json                 # Dependencias y scripts
