@@ -119,7 +119,9 @@ Con `docker ps` debe aparecer el contenedor `videohub-mongo`. No hay migraciones
 npm run seed
 ```
 
-Borra las colecciones (y los archivos de una carga anterior en el bucket) y las llena con 7 usuarios (6 verificados y uno sin verificar), 6 categorías, 14 videos (2 de María con su archivo y su miniatura subidos al almacenamiento desde `src/seed/assets/`: **"Video de ejemplo con archivo subido"**, público, y **"Mi video privado"**), 18 comentarios, 4 respuestas, 27 reacciones, 9 "me gusta" en comentarios y las notificaciones que habrían generado esas acciones (las de hace más de 3 días ya aparecen leídas). Se puede ejecutar varias veces sin errores ni duplicados.
+Borra las colecciones (y los archivos de una carga anterior en el bucket) y las llena con 7 usuarios (6 verificados y uno sin verificar), 6 categorías, 20 videos, 26 comentarios, 6 respuestas, 42 reacciones, 9 "me gusta" en comentarios y las notificaciones que habrían generado esas acciones (las de hace más de 3 días ya aparecen leídas). Se puede ejecutar varias veces sin errores ni duplicados.
+
+**Videos del seed:** todos tienen su archivo de video y su miniatura en [`src/seed/assets/`](./src/seed/assets/), hechos para que coincidan con su título y su categoría (tres por categoría). El seed los sube al almacenamiento configurado (`STORAGE_DRIVER`) con un nombre generado, igual que el API. Además están **"Video de ejemplo con archivo subido"** (público, con voz en español para probar la transcripción con Groq) y **"Mi video privado"** (solo lo ven María y los administradores).
 
 Cuentas de prueba:
 

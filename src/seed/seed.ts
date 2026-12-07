@@ -28,13 +28,6 @@ if (EN_PRODUCCION && (!process.env.SEED_ADMIN_PASSWORD || !process.env.SEED_USER
 const PASSWORD_ADMIN = process.env.SEED_ADMIN_PASSWORD || "Admin123!";
 const PASSWORD_USUARIOS = process.env.SEED_USER_PASSWORD || "Usuario123!";
 
-// Videos de prueba de acceso público
-const CLIPS = [
-  "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
-  "https://www.w3schools.com/html/mov_bbb.mp4",
-  "https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4",
-];
-
 const diasAtras = (dias: number): Date => new Date(Date.now() - dias * 24 * 60 * 60 * 1000);
 
 async function seed(): Promise<void> {
@@ -88,44 +81,57 @@ async function seed(): Promise<void> {
   ]);
   const [tecnologia, educacion, musica, videojuegos, cocina, deportes] = categorias;
 
-  // 4. Videos 
+  // 4. Videos. Cada uno tiene su archivo de video y su miniatura en src/seed/assets/<archivo>.mp4 y .png,
+  //    hechos para que coincidan con su título y categoría. Se suben al almacenamiento (Cloudflare R2, o la
+  //    carpeta uploads/ con STORAGE_DRIVER=local) con un nombre generado, igual que cuando se suben desde el API.
+  const subirEjemplo = async (archivo: string, carpeta: string, mimeType: string, dueno: (typeof usuarios)[number]) => {
+    const contenido = await fs.readFile(path.join(__dirname, "assets", archivo));
+    const key = `${carpeta}/${randomUUID()}${path.extname(archivo)}`;
+    await guardarArchivo(key, contenido, mimeType);
+    return { key, originalName: archivo, mimeType, size: contenido.length, owner: dueno._id, uploadedAt: new Date() };
+  };
+
   const definicionVideos = [
-    { title: "Introducción a Node.js y Express", description: "Primeros pasos para crear una API REST.", autor: maria, categoria: tecnologia, views: 1520, dias: 30 },
-    { title: "MongoDB desde cero", description: "Colecciones, documentos y consultas básicas.", autor: maria, categoria: tecnologia, views: 980, dias: 24 },
-    { title: "Cómo estudiar mejor en la universidad", description: "Técnicas de estudio y organización del tiempo.", autor: sofia, categoria: educacion, views: 640, dias: 20 },
-    { title: "Álgebra lineal en 10 minutos", description: "Vectores y matrices explicados con ejemplos.", autor: sofia, categoria: educacion, views: 410, dias: 15 },
-    { title: "Cover acústico de mi canción favorita", description: "Guitarra y voz grabado en casa.", autor: carlos, categoria: musica, views: 2210, dias: 12 },
-    { title: "Cómo componer una melodía", description: "Consejos para empezar a componer.", autor: carlos, categoria: musica, views: 760, dias: 9 },
-    { title: "Reseña de un clásico de plataformas", description: "Opiniones después de 20 años.", autor: luis, categoria: videojuegos, views: 1330, dias: 8 },
-    { title: "Mejores momentos del torneo estudiantil", description: "Resumen de la final.", autor: luis, categoria: videojuegos, views: 870, dias: 6 },
-    { title: "Tacos al pastor caseros", description: "Receta paso a paso sin trompo.", autor: ana, categoria: cocina, views: 3050, dias: 5 },
-    { title: "Pan de masa madre para principiantes", description: "Cómo crear y mantener tu masa madre.", autor: ana, categoria: cocina, views: 1180, dias: 3 },
-    { title: "Rutina de entrenamiento de 20 minutos", description: "Ejercicio en casa sin equipo.", autor: luis, categoria: deportes, views: 920, dias: 2 },
-    { title: "Resumen de la jornada de fútbol universitario", description: "Goles y mejores jugadas.", autor: carlos, categoria: deportes, views: 540, dias: 1 },
+    { archivo: "node-express", title: "Introducción a Node.js y Express", description: "Primeros pasos para crear una API REST.", autor: maria, categoria: tecnologia, views: 1520, dias: 30 },
+    { archivo: "mongodb-desde-cero", title: "MongoDB desde cero", description: "Colecciones, documentos y consultas básicas.", autor: maria, categoria: tecnologia, views: 980, dias: 24 },
+    { archivo: "estudiar-universidad", title: "Cómo estudiar mejor en la universidad", description: "Técnicas de estudio y organización del tiempo.", autor: sofia, categoria: educacion, views: 640, dias: 20 },
+    { archivo: "algebra-lineal", title: "Álgebra lineal en 10 minutos", description: "Vectores y matrices explicados con ejemplos.", autor: sofia, categoria: educacion, views: 410, dias: 15 },
+    { archivo: "cover-acustico", title: "Cover acústico de mi canción favorita", description: "Guitarra y voz grabado en casa.", autor: carlos, categoria: musica, views: 2210, dias: 12 },
+    { archivo: "componer-melodia", title: "Cómo componer una melodía", description: "Consejos para empezar a componer.", autor: carlos, categoria: musica, views: 760, dias: 9 },
+    { archivo: "resena-plataformas", title: "Reseña de un clásico de plataformas", description: "Opiniones después de 20 años.", autor: luis, categoria: videojuegos, views: 1330, dias: 8 },
+    { archivo: "torneo-estudiantil", title: "Mejores momentos del torneo estudiantil", description: "Resumen de la final.", autor: luis, categoria: videojuegos, views: 870, dias: 6 },
+    { archivo: "tacos-pastor", title: "Tacos al pastor caseros", description: "Receta paso a paso sin trompo.", autor: ana, categoria: cocina, views: 3050, dias: 5 },
+    { archivo: "pan-masa-madre", title: "Pan de masa madre para principiantes", description: "Cómo crear y mantener tu masa madre.", autor: ana, categoria: cocina, views: 1180, dias: 3 },
+    { archivo: "rutina-20-minutos", title: "Rutina de entrenamiento de 20 minutos", description: "Ejercicio en casa sin equipo.", autor: luis, categoria: deportes, views: 920, dias: 2 },
+    { archivo: "futbol-universitario", title: "Resumen de la jornada de fútbol universitario", description: "Goles y mejores jugadas.", autor: carlos, categoria: deportes, views: 540, dias: 1 },
+    { archivo: "typescript-principiantes", title: "TypeScript para principiantes", description: "Tipos, interfaces y por qué ayudan a evitar errores.", autor: maria, categoria: tecnologia, views: 690, dias: 27 },
+    { archivo: "presentacion-oral", title: "Cómo dar una buena presentación oral", description: "Estructura, apoyo visual y manejo de los nervios.", autor: sofia, categoria: educacion, views: 350, dias: 18 },
+    { archivo: "escalas-guitarra", title: "Escalas básicas en guitarra", description: "La escala mayor y la pentatónica paso a paso.", autor: carlos, categoria: musica, views: 1040, dias: 11 },
+    { archivo: "pc-gamer", title: "Guía para armar tu primera PC gamer", description: "Qué componentes elegir según tu presupuesto.", autor: luis, categoria: videojuegos, views: 1890, dias: 7 },
+    { archivo: "salsa-verde", title: "Salsa verde tatemada", description: "Tomatillos, chiles y ajo asados en comal.", autor: ana, categoria: cocina, views: 1460, dias: 4 },
+    { archivo: "estiramientos", title: "Estiramientos después de correr", description: "Rutina de 10 minutos para evitar lesiones.", autor: sofia, categoria: deportes, views: 300, dias: 2 },
   ];
 
-  const videos = await VideoModel.create(
-    definicionVideos.map((v, i) => ({
+  // Primero se suben los archivos de cada video y después se crean todos los videos juntos
+  const datosVideos = [];
+  for (const v of definicionVideos) {
+    datosVideos.push({
       title: v.title,
       description: v.description,
       author: { userId: v.autor._id, username: v.autor.username },
       category: { categoryId: v.categoria._id, name: v.categoria.name },
-      videoUrl: CLIPS[i % CLIPS.length],
-      thumbnailUrl: `https://picsum.photos/seed/videohub${i + 1}/640/360`,
+      visibility: "public",
+      videoFile: await subirEjemplo(`${v.archivo}.mp4`, "videos", "video/mp4", v.autor),
+      thumbnailFile: await subirEjemplo(`${v.archivo}.png`, "thumbnails", "image/png", v.autor),
       views: v.views,
-      likesCount: 0, 
+      likesCount: 0,
       publishedAt: diasAtras(v.dias),
-    }))
-  );
+    });
+  }
+  const videos = await VideoModel.create(datosVideos);
 
-  // 4.1 Videos con archivos subidos al almacenamiento (Cloudflare R2, o uploads/ con STORAGE_DRIVER=local):
-  //     uno público y uno privado de María. Los archivos de ejemplo están en src/seed/assets/.
-  const subirEjemplo = async (archivo: string, carpeta: string, mimeType: string) => {
-    const contenido = await fs.readFile(path.join(__dirname, "assets", archivo));
-    const key = `${carpeta}/${randomUUID()}${path.extname(archivo)}`; // nombre generado, igual que en el API
-    await guardarArchivo(key, contenido, mimeType);
-    return { key, originalName: archivo, mimeType, size: contenido.length, owner: maria._id, uploadedAt: new Date() };
-  };
+  // 4.1 Dos videos de María para las pruebas de la Entrega 4: uno público con voz en español (para probar la
+  //     transcripción con Groq) y uno privado (solo lo ven María y los administradores).
   await VideoModel.create([
     {
       title: "Video de ejemplo con archivo subido",
@@ -133,8 +139,8 @@ async function seed(): Promise<void> {
       author: { userId: maria._id, username: maria.username },
       category: { categoryId: tecnologia._id, name: tecnologia.name },
       visibility: "public",
-      videoFile: await subirEjemplo("video-ejemplo.mp4", "videos", "video/mp4"),
-      thumbnailFile: await subirEjemplo("miniatura-ejemplo.png", "thumbnails", "image/png"),
+      videoFile: await subirEjemplo("video-ejemplo.mp4", "videos", "video/mp4", maria),
+      thumbnailFile: await subirEjemplo("miniatura-ejemplo.png", "thumbnails", "image/png", maria),
       views: 12,
       publishedAt: diasAtras(1),
     },
@@ -144,8 +150,8 @@ async function seed(): Promise<void> {
       author: { userId: maria._id, username: maria.username },
       category: { categoryId: tecnologia._id, name: tecnologia.name },
       visibility: "private",
-      videoFile: await subirEjemplo("video-ejemplo.mp4", "videos", "video/mp4"),
-      thumbnailFile: await subirEjemplo("miniatura-privada.png", "thumbnails", "image/png"),
+      videoFile: await subirEjemplo("typescript-principiantes.mp4", "videos", "video/mp4", maria),
+      thumbnailFile: await subirEjemplo("miniatura-privada.png", "thumbnails", "image/png", maria),
       views: 0,
       publishedAt: diasAtras(0),
     },
@@ -171,6 +177,14 @@ async function seed(): Promise<void> {
     [9, luis, "Mi masa madre ya burbujea, gracias."],
     [10, maria, "Ideal para los días con poco tiempo."],
     [11, luis, "Qué golazo el segundo."],
+    [12, sofia, "Por fin entendí para qué sirven las interfaces."],
+    [12, luis, "¿Recomiendas aprender JavaScript primero?"],
+    [13, ana, "Me sirvió para mi exposición de mañana."],
+    [14, sofia, "La pentatónica es justo lo que buscaba."],
+    [15, carlos, "Muy útil la tabla de presupuestos."],
+    [15, maria, "¿Qué tarjeta gráfica recomiendas para empezar?"],
+    [16, carlos, "La hice y quedó perfecta para los tacos."],
+    [17, luis, "Los voy a agregar a mi rutina."],
   ];
   const comentariosCreados = await CommentModel.create(
     comentarios.map(([indiceVideo, autor, content], i) => ({
@@ -195,6 +209,12 @@ async function seed(): Promise<void> {
     [9, luis], [9, maria],
     [10, maria], [10, sofia],
     [11, luis],
+    [12, sofia], [12, luis], [12, carlos],
+    [13, ana], [13, maria],
+    [14, sofia], [14, luis],
+    [15, carlos], [15, maria], [15, ana],
+    [16, carlos], [16, maria], [16, sofia],
+    [17, luis], [17, ana],
   ];
   await ReactionModel.create(
     likes.map(([indiceVideo, usuario]) => ({
@@ -215,6 +235,8 @@ async function seed(): Promise<void> {
     [1, carlos, "Yo también la espero."],
     [7, carlos, "Te la paso por mensaje."],
     [14, ana, "Sí, con pollo también queda muy bien."],
+    [19, maria, "Sí, con lo básico de JavaScript es suficiente."],
+    [23, luis, "Para empezar, una de gama media alcanza de sobra."],
   ];
   const respuestasCreadas = await CommentModel.create(
     respuestas.map(([indice, autor, content]) => ({
@@ -292,7 +314,7 @@ async function seed(): Promise<void> {
   console.log("\nDatos de prueba cargados:");
   console.log(`  Usuarios:     ${await UserModel.countDocuments()}`);
   console.log(`  Categorías:   ${await CategoryModel.countDocuments()}`);
-  console.log(`  Videos:       ${await VideoModel.countDocuments()} (2 con archivos en ${usaAlmacenamientoLocal() ? "uploads/ (local)" : "la nube"}, 1 privado)`);
+  console.log(`  Videos:       ${await VideoModel.countDocuments()} (todos con su archivo y miniatura en ${usaAlmacenamientoLocal() ? "uploads/ (local)" : "la nube"}, 1 privado)`);
   console.log(`  Comentarios:  ${await CommentModel.countDocuments()}`);
   console.log(`  Reacciones:   ${await ReactionModel.countDocuments()}`);
   console.log(`  Respuestas:   ${await CommentModel.countDocuments({ parent: { $ne: null } })}`);
