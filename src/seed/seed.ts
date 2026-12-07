@@ -120,7 +120,7 @@ async function seed(): Promise<void> {
       description: v.description,
       author: { userId: v.autor._id, username: v.autor.username },
       category: { categoryId: v.categoria._id, name: v.categoria.name },
-      visibility: "public",
+      visibility: "public" as const, // "as const" para que TypeScript lo tome como "public" y no como cualquier texto
       videoFile: await subirEjemplo(`${v.archivo}.mp4`, "videos", "video/mp4", v.autor),
       thumbnailFile: await subirEjemplo(`${v.archivo}.png`, "thumbnails", "image/png", v.autor),
       views: v.views,
