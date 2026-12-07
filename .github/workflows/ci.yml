@@ -1,6 +1,7 @@
-# Integración continua de VideoHub
-# - verificar: en cada push y pull request hacia main o develop (tipos, pruebas y compilación)
-# El job de despliegue (Deploy Hook de Render) se agrega junto con la configuración de Render.
+# Integracion y despliegue continuos de VideoHub
+# - verificar: en cada push y pull request hacia main o develop (tipos, pruebas y compilacion)
+# - desplegar: solo en un push a main y solo si "verificar" paso; llama al Deploy Hook de Render
+#   guardado como secret del repositorio (RENDER_DEPLOY_HOOK_URL). Ningun secreto va escrito aqui.
 name: CI/CD
 
 on:
@@ -34,3 +35,20 @@ jobs:
 
       - name: Compilar
         run: npm run build
+
+  desplegar:
+    name: Desplegar en Render
+    needs: verificar
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Llamar al Deploy Hook de Render
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "Falta el secret RENDER_DEPLOY_HOOK_URL en Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
+          echo "Despliegue solicitado a Render"
