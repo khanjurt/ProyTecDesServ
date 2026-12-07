@@ -7,7 +7,7 @@ const archivo = (nombre: string) => fs.readFileSync(path.join(__dirname, "..", "
 
 describe("detectarTipo (validacion por magic bytes)", () => {
   test("reconoce un PNG real", () => {
-    expect(detectarTipo(archivo("miniatura.png"))).toEqual({ mime: "image/png", ext: "jpg" });
+    expect(detectarTipo(archivo("miniatura.png"))).toEqual({ mime: "image/png", ext: "png" });
   });
 
   test("reconoce un MP4 real", () => {
