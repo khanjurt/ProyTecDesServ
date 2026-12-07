@@ -217,8 +217,9 @@ async function runVerificationMode(): Promise<void> {
       console.log(`[OK] Token inválido rechazado -> code=${err.data.code} ("${err.message}")`);
     }
 
-    // 3. Conexión con token expirado (si JWT_SECRET está en el entorno local)
-    if (process.env.JWT_SECRET) {
+    // 3. Conexión con token expirado (solo contra el servidor local: el token se firma con el
+    //    JWT_SECRET del .env, que no es el de producción)
+    if (process.env.JWT_SECRET && BASE_URL.includes("localhost")) {
       const expiredToken = jwt.sign(
         { sub: "000000000000000000000001", role: "user" },
         process.env.JWT_SECRET,
@@ -235,11 +236,14 @@ async function runVerificationMode(): Promise<void> {
       }
     }
 
-    // 4. Iniciar sesión con tres usuarios del seed (admin, maría y carlos)
+    // 4. Iniciar sesión con tres usuarios del seed (admin, maría y carlos).
+    //    En producción las contraseñas se pasan con ADMIN_PASSWORD y PASSWORD.
+    const adminPassword = process.env.ADMIN_PASSWORD || "Admin123!";
+    const userPassword = process.env.PASSWORD || "Usuario123!";
     const [admin, maria, carlos] = await Promise.all([
-      login("admin@videohub.com", "Admin123!"),
-      login("maria@videohub.com", "Usuario123!"),
-      login("carlos@videohub.com", "Usuario123!"),
+      login("admin@videohub.com", adminPassword),
+      login("maria@videohub.com", userPassword),
+      login("carlos@videohub.com", userPassword),
     ]);
 
     const mariaSocket = await connectSocket({ token: maria.token });
